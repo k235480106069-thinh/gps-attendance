@@ -20,6 +20,10 @@ app.set('trust proxy', true);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+app.get('/gv', (_req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'gv.html'));
+});
+
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.length > 0) {
@@ -392,12 +396,42 @@ app.post('/api/admin/classes/:id/students/upload', requireAdmin, upload.single('
       await wb.xlsx.load(req.file.buffer);
       const ws = wb.worksheets[0];
       if (!ws) return res.status(400).json({ error: 'File Excel rong.' });
+
+      // Tu dong phat hien dinh dang mau truong (Stt | Ma SV | Ho lot | Ten) hoac 2 cot (MSSV | Ho ten)
+      let mode = 'simple';
+      let headerRowNum = 0;
       ws.eachRow((row, rowNumber) => {
-        const c1 = String(row.getCell(1).value || '').trim();
-        const c2 = String(row.getCell(2).value || '').trim();
-        if (!c1 || !c2) return;
-        if (rowNumber === 1 && c1.toLowerCase().includes('mssv')) return;
-        const r = insert.run(classId, c1.toUpperCase(), c2);
+        if (headerRowNum > 0) return;
+        const c1 = String(row.getCell(1).value || '').trim().toLowerCase();
+        const c2 = String(row.getCell(2).value || '').trim().toLowerCase();
+        const c3 = String(row.getCell(3).value || '').trim().toLowerCase();
+        if (c2.includes('mã sv') || c2.includes('ma sv') || c2 === 'mssv') {
+          mode = c3.includes('họ') || c3.includes('ho') ? 'school' : 'school_3col';
+          headerRowNum = rowNumber;
+        } else if (rowNumber === 1 && (c1.includes('mssv') || c1.includes('mã sv'))) {
+          mode = 'simple';
+          headerRowNum = 1;
+        }
+      });
+
+      ws.eachRow((row, rowNumber) => {
+        if (rowNumber <= headerRowNum) return;
+        let mssv = '';
+        let fullName = '';
+        if (mode === 'school') {
+          mssv = String(row.getCell(2).value || '').trim();
+          const hoLot = String(row.getCell(3).value || '').trim();
+          const ten = String(row.getCell(4).value || '').trim();
+          fullName = `${hoLot} ${ten}`.trim();
+        } else if (mode === 'school_3col') {
+          mssv = String(row.getCell(2).value || '').trim();
+          fullName = String(row.getCell(3).value || '').trim();
+        } else {
+          mssv = String(row.getCell(1).value || '').trim();
+          fullName = String(row.getCell(2).value || '').trim();
+        }
+        if (!mssv || !fullName) return;
+        const r = insert.run(classId, mssv.toUpperCase(), fullName);
         if (r.changes > 0) added++;
       });
     }
@@ -509,5 +543,5 @@ app.get('/api/admin/sessions/:id/export', requireAdmin, async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`GPS Attendance Web running at http://localhost:${PORT}`);
   console.log(`Student UI: http://localhost:${PORT}/`);
-  console.log(`Admin UI:   http://localhost:${PORT}/admin.html (PIN: ${ADMIN_PIN})`);
+  console.log(`Admin UI:   http://localhost:${PORT}/gv (PIN: ${ADMIN_PIN})`);
 });

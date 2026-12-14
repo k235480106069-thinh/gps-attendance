@@ -68,29 +68,112 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_logs_session_device ON attendance_logs(session_id, device_id);
 `);
 
-function seedIfEmpty() {
-  const row = db.prepare('SELECT COUNT(*) AS cnt FROM classes').get();
-  if (row.cnt > 0) return;
+const TEE444_STUDENTS = [
+  ['K235480106002', 'Nguyễn Văn An'],
+  ['K235480106003', 'Phạm Thị Vân Anh'],
+  ['K235480106004', 'Vũ Thế Anh'],
+  ['K235480106006', 'Nguyễn Văn Cương'],
+  ['K235480106008', 'Nguyễn Hữu Doan'],
+  ['K235480106009', 'Bùi Xuân Dũng'],
+  ['K235480106102', 'Nguyễn Duy'],
+  ['K235480106010', 'Nguyễn Văn Duy'],
+  ['K235480106012', 'Trần Đăng Duy'],
+  ['K235480106105', 'Vũ Tuấn Đạt'],
+  ['K235480106016', 'Hoàng Đình Điệp'],
+  ['K235480106019', 'Đỗ Ngọc Hải'],
+  ['K235480106020', 'Phan Văn Hải'],
+  ['K235480106021', 'Trương Văn Hải'],
+  ['K235480106022', 'Từ Văn Hải'],
+  ['K235480106023', 'Nguyễn Minh Hạnh'],
+  ['K235480106088', 'Nguyễn Thu Hằng'],
+  ['K235480106025', 'Hoàng Đình Hiếu'],
+  ['K235480106026', 'Nguyễn Mạnh Hiếu'],
+  ['K235480106027', 'Nguyễn Xuân Hiếu'],
+  ['K235480106090', 'Trần Quang Huy'],
+  ['K235480106032', 'Đào Tuấn Hưng'],
+  ['K235480106033', 'Lù Đình Hưng'],
+  ['K235480106091', 'Nguyễn Phú Hưng'],
+  ['K235480106034', 'Hà Ngọc Hoàng Khải'],
+  ['K235480106035', 'Trần Văn Khải'],
+  ['K235480106036', 'Vũ Văn Khánh'],
+  ['K235480106037', 'Nguyễn Trung Kiên'],
+  ['K235480106038', 'Phạm Trung Kiên'],
+  ['K235480106109', 'Dương Đình Kiền'],
+  ['K235480106039', 'Trần Tùng Lâm'],
+  ['K235480106041', 'Bùi Duy Linh'],
+  ['K235480106094', 'Hoàng Linh'],
+  ['K235480106095', 'Nguyễn Phạm Đan Linh'],
+  ['K235480106043', 'Nguyễn Thị Ngọc Linh'],
+  ['K235480106044', 'Bùi Hoàng Long'],
+  ['K235480106045', 'Chu Đặng Trung Long'],
+  ['K235480106046', 'Hoàng Nhất Long'],
+  ['K235480106047', 'Nguyễn Việt Long'],
+  ['K235480106049', 'Vi Hồng Mai'],
+  ['K235480106082', 'Nguyễn Văn Mạnh'],
+  ['K235480106097', 'Nguyễn Hữu Nhật Minh'],
+  ['K235480106050', 'Trần Ngọc Minh'],
+  ['K235480106001', 'Trần Nhất Nam'],
+  ['K235480106051', 'Lương Bảo Ngọc'],
+  ['K235480106052', 'Ngô Văn Nguyên'],
+  ['K235480106055', 'Hoàng Trường Phúc'],
+  ['K235480106056', 'Dương Thị Anh Phương'],
+  ['K235480106057', 'Trần Đình Quang'],
+  ['K235480106058', 'Đoàn Minh Quân'],
+  ['K235480106059', 'Trịnh Xuân Quyền'],
+  ['K235480106060', 'Nguyễn Văn Sang'],
+  ['K235480106061', 'Đàm Ngọc Sơn'],
+  ['K235480106099', 'Phạm Thanh Sơn'],
+  ['K235480106062', 'Hoàng Văn Tài'],
+  ['K235480106063', 'Chu Trọng Tấn'],
+  ['K235480106064', 'Nguyễn Văn Thanh'],
+  ['K235480106066', 'Mông Chí Thành'],
+  ['K235480106068', 'Lê Đỗ Hoàng Thiện'],
+  ['K235480106069', 'Nguyễn Đăng Thịnh'],
+  ['K235480106070', 'Trần Thị Thùy'],
+  ['K235480106104', 'Lưu Minh Trí'],
+  ['K235480106074', 'Đinh Văn Trường'],
+  ['K225480106069', 'Lê Ngọc Tú'],
+  ['K235480106075', 'Nguyễn Văn Tuân'],
+  ['K235480106076', 'Nghiêm Văn Tuấn'],
+  ['K235480106077', 'Nguyễn Văn Tuyến'],
+  ['K235480106078', 'Vũ Thị Ánh Tuyết'],
+  ['LAOS225001', 'Panyasack Vilasack'],
+  ['K235480106100', 'Hoàng Công Vinh'],
+  ['K235480106101', 'Lê Đức Vinh'],
+  ['K235480106080', 'Trần Hoàng Xuân Vũ'],
+  ['K235510205299', 'Trần Lâm Vũ'],
+  ['K235480106081', 'Nguyễn Thị Như Ý'],
+];
 
-  const insertClass = db.prepare('INSERT INTO classes (code, name) VALUES (?, ?)');
-  const classRes = insertClass.run('IT101', 'Lap trinh Web - Nhom 01');
-  const classId = Number(classRes.lastInsertRowid);
+function seedDefaultClass() {
+  // Xoa lop mau cu IT101 neu chua co du lieu phien
+  const oldClass = db.prepare("SELECT id FROM classes WHERE code = 'IT101'").get();
+  if (oldClass) {
+    const sessCnt = db.prepare('SELECT COUNT(*) AS cnt FROM sessions WHERE class_id = ?').get(oldClass.id).cnt;
+    if (sessCnt === 0) {
+      db.prepare('DELETE FROM classes WHERE id = ?').run(oldClass.id);
+    }
+  }
+
+  let cls = db.prepare("SELECT id FROM classes WHERE code = 'TEE444'").get();
+  let classId;
+  if (!cls) {
+    const res = db
+      .prepare('INSERT INTO classes (code, name) VALUES (?, ?)')
+      .run('TEE444', 'Nhóm 59KMT - GV: Nguyễn Thị Hương (HK2 2026-2027)');
+    classId = Number(res.lastInsertRowid);
+  } else {
+    classId = cls.id;
+  }
 
   const insertStudent = db.prepare(
-    'INSERT INTO students (class_id, mssv, full_name) VALUES (?, ?, ?)'
+    'INSERT OR IGNORE INTO students (class_id, mssv, full_name) VALUES (?, ?, ?)'
   );
-  const sampleStudents = [
-    ['210001', 'Nguyen Van An'],
-    ['210002', 'Tran Thi Binh'],
-    ['210003', 'Le Hoang Cuong'],
-    ['210004', 'Pham Minh Duc'],
-    ['210005', 'Vo Thi Em'],
-  ];
-  for (const [mssv, fullName] of sampleStudents) {
+  for (const [mssv, fullName] of TEE444_STUDENTS) {
     insertStudent.run(classId, mssv, fullName);
   }
 }
 
-seedIfEmpty();
+seedDefaultClass();
 
 module.exports = { db, DB_PATH };

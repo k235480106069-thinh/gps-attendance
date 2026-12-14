@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 - Trang Sinh viên: `http://localhost:3000/`
-- Trang Giảng viên: `http://localhost:3000/admin.html` (Mã PIN mặc định: `123456`, đổi bằng biến môi trường `ADMIN_PIN`).
+- Trang Giảng viên: `http://localhost:3000/gv` (Mã PIN mặc định: `123456`, đổi bằng biến môi trường `ADMIN_PIN`).
 
 ## Cách mở trên điện thoại để lấy GPS thật (bắt buộc HTTPS)
 Trình duyệt trên điện thoại (iOS Safari / Android Chrome) **chặn GPS** nếu mở bằng `http://192.168.x.x`. Để lấy GPS thật trên điện thoại:
