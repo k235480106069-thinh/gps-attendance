@@ -79,9 +79,14 @@
   tabBtns.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
   // ===== QR DISPLAY =====
+  function buildStudentUrl(sess) {
+    const codePart = sess.session_code ? `&code=${encodeURIComponent(sess.session_code)}` : '';
+    return `${window.location.origin}/?session=${sess.id}${codePart}`;
+  }
+
   function showQrInPanel(sess) {
     activeQrSession = sess;
-    const url = `${window.location.origin}/?session=${sess.id}`;
+    const url = buildStudentUrl(sess);
     const qrSrc = `/api/sessions/${sess.id}/qr?t=${Date.now()}`;
     const dlSrc = `/api/sessions/${sess.id}/qr?download=1`;
 
@@ -99,7 +104,7 @@
 
   function openQrModal(sess) {
     showQrInPanel(sess);
-    const url = `${window.location.origin}/?session=${sess.id}`;
+    const url = buildStudentUrl(sess);
     qrModalTitle.textContent = `${sess.class_code || ''} — ${sess.title}`;
     qrModalMeta.textContent = `Bán kính cho phép: ${sess.radius_m}m • Đóng lúc: ${sess.end_time}`;
     qrModalCode.textContent = sess.session_code || 'KHÔNG CÓ';
@@ -115,7 +120,7 @@
 
   btnQrCopy.addEventListener('click', () => {
     if (!activeQrSession) return;
-    const url = `${window.location.origin}/?session=${activeQrSession.id}`;
+    const url = buildStudentUrl(activeQrSession);
     navigator.clipboard?.writeText(url);
     showAlert('success', `Đã copy link điểm danh: ${url}`);
   });

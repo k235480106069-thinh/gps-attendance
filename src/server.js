@@ -535,12 +535,13 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
 
 app.get('/api/sessions/:id/qr', async (req, res) => {
   const id = Number(req.params.id);
-  const s = db.prepare('SELECT id FROM sessions WHERE id = ?').get(id);
+  const s = db.prepare('SELECT id, session_code FROM sessions WHERE id = ?').get(id);
   if (!s) return res.status(404).send('Khong tim thay phien.');
 
   const proto = req.headers['x-forwarded-proto']?.split(',')[0] || req.protocol || 'https';
   const host = req.get('host');
-  const checkinUrl = `${proto}://${host}/?session=${id}`;
+  const codeQuery = s.session_code ? `&code=${encodeURIComponent(s.session_code)}` : '';
+  const checkinUrl = `${proto}://${host}/?session=${id}${codeQuery}`;
 
   try {
     const pngBuffer = await QRCode.toBuffer(checkinUrl, {

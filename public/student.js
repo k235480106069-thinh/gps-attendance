@@ -40,6 +40,13 @@
   const savedMssv = localStorage.getItem('gps_last_mssv');
   if (savedMssv) mssvInput.value = savedMssv;
 
+  // Tu dong dien ma buoi hoc neu quet QR hoac mo tu link co ?code=...
+  const initParams = new URLSearchParams(window.location.search);
+  const urlCode = (initParams.get('code') || '').trim().toUpperCase();
+  if (urlCode) {
+    sessionCodeInput.value = urlCode;
+  }
+
   let openSessions = [];
   let selectedSession = null;
   let currentCoords = null;
