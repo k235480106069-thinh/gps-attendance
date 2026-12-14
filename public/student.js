@@ -3,6 +3,7 @@
   const sessionListEl = document.getElementById('sessionList');
   const btnRefreshSessions = document.getElementById('btnRefreshSessions');
   const mssvInput = document.getElementById('mssvInput');
+  const studentNamePreview = document.getElementById('studentNamePreview');
   const sessionCodeInput = document.getElementById('sessionCodeInput');
   const btnGetGps = document.getElementById('btnGetGps');
   const gpsStatusEl = document.getElementById('gpsStatus');
@@ -50,6 +51,40 @@
   let openSessions = [];
   let selectedSession = null;
   let currentCoords = null;
+  let lookupTimer = null;
+
+  async function lookupStudentName() {
+    const mssv = mssvInput.value.trim().toUpperCase();
+    if (mssv.length < 4) {
+      studentNamePreview.classList.add('hidden');
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({ mssv });
+      if (selectedSession) qs.set('sessionId', String(selectedSession.id));
+      const res = await fetch(`/api/students/lookup?${qs.toString()}`);
+      const data = await res.json();
+      if (mssvInput.value.trim().toUpperCase() !== mssv) return;
+      if (data.found) {
+        studentNamePreview.className = 'student-preview found';
+        studentNamePreview.textContent = `Họ và tên: ${data.full_name}`;
+        studentNamePreview.classList.remove('hidden');
+      } else if (mssv.length >= 8) {
+        studentNamePreview.className = 'student-preview not-found';
+        studentNamePreview.textContent = 'Không tìm thấy MSSV trong danh sách lớp';
+        studentNamePreview.classList.remove('hidden');
+      } else {
+        studentNamePreview.classList.add('hidden');
+      }
+    } catch {
+      studentNamePreview.classList.add('hidden');
+    }
+  }
+
+  function scheduleLookup() {
+    if (lookupTimer) clearTimeout(lookupTimer);
+    lookupTimer = setTimeout(lookupStudentName, 220);
+  }
 
   function haversineClient(lat1, lng1, lat2, lng2) {
     const R = 6371000;
@@ -169,6 +204,7 @@
 
     updateGpsCard();
     updateCheckinButton();
+    if (mssvInput.value.trim()) lookupStudentName();
   }
 
   async function loadOpenSessions() {
@@ -183,7 +219,10 @@
   }
 
   btnRefreshSessions.addEventListener('click', loadOpenSessions);
-  mssvInput.addEventListener('input', updateCheckinButton);
+  mssvInput.addEventListener('input', () => {
+    updateCheckinButton();
+    scheduleLookup();
+  });
   sessionCodeInput.addEventListener('input', updateCheckinButton);
 
   btnGetGps.addEventListener('click', () => {

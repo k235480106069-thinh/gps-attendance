@@ -160,6 +160,30 @@ app.get('/api/sessions/open', (_req, res) => {
   res.json({ sessions, server_time: now });
 });
 
+app.get('/api/students/lookup', (req, res) => {
+  const mssv = String(req.query.mssv || '').trim().toUpperCase();
+  const sessionId = Number(req.query.sessionId || 0);
+  if (!mssv) return res.json({ found: false });
+
+  let student = null;
+  if (sessionId) {
+    const sess = db.prepare('SELECT class_id FROM sessions WHERE id = ?').get(sessionId);
+    if (sess) {
+      student = db
+        .prepare('SELECT mssv, full_name FROM students WHERE class_id = ? AND UPPER(mssv) = ?')
+        .get(sess.class_id, mssv);
+    }
+  }
+  if (!student && !sessionId) {
+    student = db
+      .prepare('SELECT mssv, full_name FROM students WHERE UPPER(mssv) = ? LIMIT 1')
+      .get(mssv);
+  }
+
+  if (!student) return res.json({ found: false });
+  res.json({ found: true, mssv: student.mssv, full_name: student.full_name });
+});
+
 app.post('/api/attendance/checkin', (req, res) => {
   const { sessionId, mssv, sessionCode, lat, lng, accuracy, deviceId } = req.body || {};
 
@@ -245,12 +269,13 @@ app.post('/api/attendance/checkin', (req, res) => {
     });
   }
 
-  // 4. Kiem tra sai so GPS
-  if (numAcc > session.max_accuracy_m) {
-    const reason = `Sai so GPS qua lon (${roundedAcc}m > ${session.max_accuracy_m}m)`;
+  // 4. Kiem tra sai so GPS (linh hoat trong nha / laptop, chi chan tin hieu qua ao > maxAllowedAcc)
+  const effectiveMaxAcc = Math.max(session.max_accuracy_m || 500, session.radius_m * 2, 500);
+  if (numAcc > effectiveMaxAcc) {
+    const reason = `Sai so GPS qua lon (${roundedAcc}m > ${effectiveMaxAcc}m)`;
     insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', reason);
     return res.status(400).json({
-      error: `Tin hieu GPS qua yeu (sai so ${roundedAcc}m, yeu cau <= ${session.max_accuracy_m}m). Hay bat GPS do chinh xac cao va thu lai.`,
+      error: `Tin hieu GPS qua yeu (sai so ${roundedAcc}m, yeu cau <= ${effectiveMaxAcc}m). Hay bat GPS do chinh xac cao va thu lai.`,
       distance_m: roundedDist,
       accuracy_m: roundedAcc,
     });
@@ -500,7 +525,7 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
   const lat = Number(center_lat);
   const lng = Number(center_lng);
   const radius = Math.max(10, Math.min(2000, Number(radius_m || 80)));
-  const maxAcc = Math.max(20, Math.min(1000, Number(max_accuracy_m || 120)));
+  const maxAcc = Math.max(500, Math.min(3000, Number(max_accuracy_m || Math.max(500, radius * 2))));
   const duration = Math.max(1, Math.min(480, Number(duration_min || 15)));
   const cleanTitle = String(title || '').trim() || formatDefaultSessionTitle();
   const cleanSessionCode = String(session_code || '').trim().toUpperCase().slice(0, 20) || generateSessionCode();
