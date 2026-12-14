@@ -271,30 +271,31 @@ app.post('/api/attendance/checkin', (req, res) => {
     });
   }
 
-  // 3B. Chong diem danh ho lop 2 (khong chan oan iPhone/Android cung dong):
-  // Chi chan khi trung cau hinh phan cung (hw_sig) VA trung khit bo dem GPS cua cung 1 may
-  // (toa do lech <= 0.5m VA sai so accuracy giong het nhau trong vong 120 giay)
-  if (cleanHwSig) {
-    const sameHwLogs = db
-      .prepare(
-        "SELECT mssv, lat, lng, accuracy_m, checked_at FROM attendance_logs WHERE session_id = ? AND hw_sig = ? AND status = 'present'"
-      )
-      .all(sid, cleanHwSig);
+  // 3B. Chong diem danh ho lop 2 (chan 1 may mo 2 app khac nhau nhu Chrome Beta + Coc Coc, ke ca doi Wi-Fi sang 4G/5G):
+  // Khong phu thuoc hw_sig (vi 2 trinh duyet bao cao WebGL/man hinh lech nhau).
+  // 2 app tren cung 1 may doc chung bo dem GPS cua he dieu hanh (FusedLocation/CoreLocation) nen toa do trung khit nhau
+  // (lech <= 0.5m VA sai so accuracy lech <= 1.5m trong 3 phut, hoac trung bit-for-bit lat/lng).
+  // Con 3 may iPhone 12 that co 3 chip GPS doc lap nen toa do luon lech nhau > 1m -> 100% khong bi chan oan.
+  const recentPresent = db
+    .prepare(
+      "SELECT mssv, lat, lng, accuracy_m, checked_at FROM attendance_logs WHERE session_id = ? AND status = 'present'"
+    )
+    .all(sid);
 
-    const nowMs = Date.now();
-    for (const prev of sameHwLogs) {
-      const prevMs = new Date(String(prev.checked_at).replace(' ', 'T')).getTime();
-      const withinWindow = Number.isFinite(prevMs) ? Math.abs(nowMs - prevMs) <= 120 * 1000 : true;
-      const pairDist = haversineDistance(prev.lat, prev.lng, numLat, numLng);
-      const accDiff = Math.abs(Number(prev.accuracy_m) - roundedAcc);
+  const nowMs = Date.now();
+  for (const prev of recentPresent) {
+    const prevMs = new Date(String(prev.checked_at).replace(' ', 'T')).getTime();
+    const withinWindow = Number.isFinite(prevMs) ? Math.abs(nowMs - prevMs) <= 180 * 1000 : true;
+    const exactSameCoord = prev.lat === numLat && prev.lng === numLng;
+    const pairDist = haversineDistance(prev.lat, prev.lng, numLat, numLng);
+    const accDiff = Math.abs(Number(prev.accuracy_m) - roundedAcc);
 
-      if (withinWindow && pairDist <= 0.5 && accDiff <= 0.5) {
-        const reason = `1 may mo 2 app (trung khit GPS cache voi MSSV ${prev.mssv})`;
-        insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
-        return res.status(403).json({
-          error: `Phát hiện dùng 1 máy mở 2 ứng dụng điểm danh hộ MSSV ${prev.mssv}.`,
-        });
-      }
+    if (withinWindow && (exactSameCoord || (pairDist <= 0.5 && accDiff <= 1.5))) {
+      const reason = `1 may dung 2 trinh duyet/app (trung khit GPS cache voi MSSV ${prev.mssv}, lech ${Math.round(pairDist * 100) / 100}m)`;
+      insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
+      return res.status(403).json({
+        error: `Phát hiện dùng chung 1 thiết bị (mở 2 trình duyệt/ứng dụng) đã điểm danh cho MSSV ${prev.mssv}. Không thể điểm danh hộ.`,
+      });
     }
   }
 
