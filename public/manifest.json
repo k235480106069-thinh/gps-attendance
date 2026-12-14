@@ -1,9 +1,9 @@
 {
-  "name": "Điểm Danh GPS",
+  "name": "Điểm Danh GPS - TNUT",
   "short_name": "Điểm Danh",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#2563eb",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
   "orientation": "portrait"
 }

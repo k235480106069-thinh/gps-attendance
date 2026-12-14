@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#070b14" />
+  <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="/manifest.json" />
-  <title>Quản Trị Điểm Danh GPS — Giảng Viên</title>
+  <title>Cổng Giảng Viên — Điểm Danh GPS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -19,52 +19,62 @@
             <polyline points="9 12 11 14 15 10"/>
           </svg>
         </div>
-        <div class="brand-text">
+        <div>
           <h1 class="app-title">Cổng Giảng Viên</h1>
-          <span class="app-sub">Quản lý phiên GPS & Xuất Excel</span>
+          <span class="app-sub">Hệ thống điểm danh GPS • TNUT</span>
         </div>
       </a>
       <div class="header-actions">
-        <a class="nav-link" href="/">Trang SV</a>
-        <button id="btnLogout" class="btn btn-secondary btn-sm hidden">Thoát</button>
+        <a class="nav-link" href="/">Trang Sinh viên</a>
+        <button id="btnLogout" class="btn btn-secondary btn-sm hidden">Đăng xuất</button>
       </div>
     </div>
   </header>
 
-  <main class="container wide">
-    <!-- Login Card -->
+  <!-- LOGIN VIEW -->
+  <main id="loginView" style="padding: 16px;">
     <section id="loginCard" class="card login-wrap">
       <div class="login-icon">
-        <svg style="width:26px;height:26px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg style="width:28px;height:28px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
           <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
         </svg>
       </div>
-      <h2 style="justify-content:center; font-size:19px;">Đăng nhập Giảng viên</h2>
-      <p class="muted" style="margin:6px 0 16px;">Nhập mã PIN để mở phiên điểm danh và tải báo cáo Excel</p>
+      <h2 style="justify-content:center; font-size:20px;">Đăng nhập Giảng viên</h2>
+      <p class="muted" style="margin:6px 0 18px;">Nhập mã PIN để quản lý phiên điểm danh và tải báo cáo Excel</p>
       <div id="loginError" class="alert alert-danger hidden" style="text-align:left;"></div>
       <label for="pinInput" style="text-align:left;">Mã PIN quản trị</label>
       <input id="pinInput" type="password" inputmode="numeric" placeholder="Nhập mã PIN (mặc định: 123456)" />
-      <button id="btnLogin" class="btn btn-full" style="margin-top:14px;">Vào trang quản trị</button>
+      <button id="btnLogin" class="btn btn-full" style="margin-top:14px;">Vào bảng điều khiển</button>
     </section>
+  </main>
 
-    <!-- Admin Workspace -->
-    <div id="adminApp" class="hidden">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="sessions">
-          <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span>Phiên GPS</span>
-        </button>
-        <button class="tab-btn" data-tab="report">
-          <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span>Báo cáo & Excel</span>
-        </button>
-        <button class="tab-btn" data-tab="classes">
-          <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Lớp & SV</span>
-        </button>
+  <!-- DASHBOARD VIEW -->
+  <div id="adminApp" class="admin-shell hidden">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-label">Điều hướng</div>
+      <button class="side-btn tab-btn active" data-tab="sessions">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span>Phiên điểm danh</span>
+      </button>
+      <button class="side-btn tab-btn" data-tab="report">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Báo cáo & Excel</span>
+      </button>
+      <button class="side-btn tab-btn" data-tab="classes">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Lớp & Sinh viên</span>
+      </button>
+
+      <div class="side-info">
+        <strong>Mẹo dùng thực tế</strong>
+        Chạm lên bản đồ hoặc bấm "Lấy GPS" để đặt tâm phòng học. Cuối buổi nhớ bấm Xuất Excel để lưu trữ.
       </div>
+    </aside>
 
+    <!-- Main Workspace -->
+    <main>
       <div id="adminAlert" class="toast hidden"></div>
 
       <!-- TAB 1: SESSIONS -->
@@ -72,53 +82,68 @@
         <div class="card">
           <div class="card-head">
             <h2>Mở phiên điểm danh mới</h2>
+            <span class="badge badge-green">GPS Thực tế</span>
           </div>
-          <div class="grid-2">
+
+          <div class="split-editor">
+            <!-- Left Form -->
             <div>
-              <label for="sessClassSelect">Chọn lớp học phần</label>
+              <label for="sessClassSelect" style="margin-top:0;">Lớp học phần</label>
               <select id="sessClassSelect"></select>
-            </div>
-            <div>
+
               <label for="sessTitle">Tên buổi học</label>
               <input id="sessTitle" type="text" placeholder="VD: Buổi 1 - Lý thuyết" />
-            </div>
-          </div>
 
-          <div class="grid-2">
-            <div>
-              <label for="sessRadius">Bán kính cho phép: <strong id="radiusVal" style="color:#93c5fd;">80</strong> m</label>
+              <label for="sessRadius">Bán kính cho phép: <strong id="radiusVal" style="color:var(--primary);">80</strong> m</label>
               <input id="sessRadius" type="range" min="20" max="500" step="10" value="80" />
-            </div>
-            <div>
-              <label for="sessDuration">Thời gian mở (phút)</label>
+              <div class="preset-row" id="radiusPresets">
+                <button type="button" class="preset-pill" data-radius="50">50m</button>
+                <button type="button" class="preset-pill active" data-radius="80">80m</button>
+                <button type="button" class="preset-pill" data-radius="100">100m</button>
+                <button type="button" class="preset-pill" data-radius="150">150m</button>
+                <button type="button" class="preset-pill" data-radius="200">200m</button>
+              </div>
+
+              <label for="sessDuration">Thời gian mở phiên (phút)</label>
               <input id="sessDuration" type="number" min="1" max="480" value="15" />
+              <div class="preset-row" id="durationPresets">
+                <button type="button" class="preset-pill" data-dur="10">10 phút</button>
+                <button type="button" class="preset-pill active" data-dur="15">15 phút</button>
+                <button type="button" class="preset-pill" data-dur="30">30 phút</button>
+                <button type="button" class="preset-pill" data-dur="45">45 phút</button>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="sessLat">Vĩ độ (Lat)</label>
+                  <input id="sessLat" type="number" step="any" placeholder="Tự điền khi chọn" />
+                </div>
+                <div>
+                  <label for="sessLng">Kinh độ (Lng)</label>
+                  <input id="sessLng" type="number" step="any" placeholder="Tự điền khi chọn" />
+                </div>
+              </div>
+
+              <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+                <button id="btnAdminGps" class="btn btn-secondary btn-full">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
+                  Lấy vị trí GPS hiện tại của tôi
+                </button>
+                <button id="btnCreateSession" class="btn btn-success btn-full">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                  Tạo & Mở phiên ngay
+                </button>
+              </div>
+            </div>
+
+            <!-- Right Live Map -->
+            <div class="map-panel">
+              <div class="muted" style="margin-bottom:8px; font-weight:600;">
+                Chạm trực tiếp lên bản đồ để đặt tâm phòng học:
+              </div>
+              <div id="pickerMap" class="map-box tall"></div>
             </div>
           </div>
-
-          <div class="grid-2">
-            <div>
-              <label for="sessLat">Vĩ độ tâm phòng (Lat)</label>
-              <input id="sessLat" type="number" step="any" placeholder="Chạm bản đồ hoặc lấy GPS" />
-            </div>
-            <div>
-              <label for="sessLng">Kinh độ tâm phòng (Lng)</label>
-              <input id="sessLng" type="number" step="any" placeholder="Chạm bản đồ hoặc lấy GPS" />
-            </div>
-          </div>
-
-          <div style="margin-top:12px;">
-            <button id="btnAdminGps" class="btn btn-secondary btn-full">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
-              Lấy vị trí GPS hiện tại của Giảng viên
-            </button>
-          </div>
-          <div class="muted" style="margin-top:8px;">Hoặc chạm trực tiếp lên bản đồ bên dưới để thả ghim phòng học:</div>
-          <div id="pickerMap" class="map-box"></div>
-
-          <button id="btnCreateSession" class="btn btn-success btn-full">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-            Tạo & Mở phiên ngay
-          </button>
         </div>
 
         <div class="card">
@@ -134,7 +159,7 @@
       <section id="tab-report" class="hidden">
         <div class="card">
           <div class="card-head" style="flex-wrap:wrap;">
-            <h2 id="reportTitle">Chọn 1 phiên ở tab Phiên GPS để xem báo cáo</h2>
+            <h2 id="reportTitle">Chọn 1 phiên ở mục Phiên điểm danh để xem báo cáo</h2>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnRefreshReport" class="btn btn-secondary btn-sm hidden">Làm mới</button>
               <button id="btnExportExcel" class="btn btn-success btn-sm hidden">
@@ -152,19 +177,19 @@
               <div class="stat-box warn"><div class="stat-num" style="color:var(--warn);" id="stRejected">0</div><div class="stat-lbl">Bị chặn</div></div>
             </div>
 
-            <div class="distance-card" style="margin:0 0 12px;">
+            <div class="distance-card">
               <div class="distance-top" style="margin-bottom:6px;">
-                <span class="muted">Tỷ lệ chuyên cần</span>
-                <strong id="stRate" style="color:#6ee7b7;">0%</strong>
+                <span class="muted" style="font-weight:600;">Tỷ lệ chuyên cần</span>
+                <strong id="stRate" style="color:var(--success); font-size:15px;">0%</strong>
               </div>
               <div class="progress-track">
                 <div id="stRateBar" class="progress-fill" style="width:0%;"></div>
               </div>
             </div>
 
-            <div id="reportMap" class="map-box"></div>
+            <div id="reportMap" class="map-box" style="margin-bottom:16px;"></div>
 
-            <h3 style="margin-top:16px;">Danh sách điểm danh</h3>
+            <h3>Danh sách điểm danh</h3>
             <div class="filter-bar">
               <input id="rosterSearch" type="text" placeholder="Tìm theo MSSV hoặc họ tên..." />
               <div class="chip-group">
@@ -189,7 +214,7 @@
               </table>
             </div>
 
-            <h3 style="margin-top:18px; margin-bottom:10px;">Lượt bị chặn (ngoài vùng / trùng máy)</h3>
+            <h3 style="margin-top:20px; margin-bottom:10px;">Lượt bị chặn (ngoài vùng / trùng máy)</h3>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -216,22 +241,22 @@
           </div>
           <div class="grid-2">
             <div>
-              <label for="newClassCode">Mã học phần</label>
+              <label for="newClassCode" style="margin-top:0;">Mã học phần</label>
               <input id="newClassCode" type="text" placeholder="VD: TEE445" />
             </div>
             <div>
-              <label for="newClassName">Tên lớp / Giảng viên</label>
+              <label for="newClassName" style="margin-top:0;">Tên lớp / Giảng viên</label>
               <input id="newClassName" type="text" placeholder="VD: Nhóm 59KMT - GV: ..." />
             </div>
           </div>
-          <button id="btnCreateClass" class="btn btn-full" style="margin-top:14px;">Thêm lớp học phần</button>
+          <button id="btnCreateClass" class="btn" style="margin-top:14px;">Thêm lớp học phần</button>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2>Quản lý danh sách sinh viên</h2>
+            <h2>Quản lý sinh viên theo lớp</h2>
           </div>
-          <label for="manageClassSelect">Chọn lớp</label>
+          <label for="manageClassSelect" style="margin-top:0;">Chọn lớp</label>
           <select id="manageClassSelect"></select>
 
           <div class="grid-2" style="margin-top:8px;">
@@ -244,19 +269,19 @@
               <input id="addFullName" type="text" placeholder="Nguyễn Đăng Thịnh" />
             </div>
           </div>
-          <button id="btnAddStudent" class="btn btn-secondary btn-full" style="margin-top:12px;">Thêm 1 sinh viên</button>
+          <button id="btnAddStudent" class="btn btn-secondary" style="margin-top:12px;">Thêm 1 sinh viên</button>
 
           <label for="bulkStudents" style="margin-top:16px;">Nhập nhanh nhiều SV (mỗi dòng: <code>MSSV, Họ tên</code>)</label>
           <textarea id="bulkStudents" placeholder="K235480106002, Nguyễn Văn An&#10;K235480106003, Phạm Thị Vân Anh"></textarea>
-          <button id="btnBulkAdd" class="btn btn-secondary btn-full" style="margin-top:8px;">Import từ văn bản</button>
+          <button id="btnBulkAdd" class="btn btn-secondary" style="margin-top:8px;">Import từ văn bản</button>
 
-          <label for="uploadRosterFile" style="margin-top:16px;">Hoặc tải lên file Excel trường (.xlsx) / CSV</label>
+          <label for="uploadRosterFile" style="margin-top:16px;">Tải lên file Excel trường (.xlsx) / CSV</label>
           <div class="row">
             <input id="uploadRosterFile" type="file" accept=".xlsx,.csv" style="padding:10px;" />
             <button id="btnUploadRoster" class="btn btn-secondary" style="flex:0 0 auto;">Tải file lên</button>
           </div>
 
-          <h3 style="margin-top:18px; margin-bottom:10px;">Danh sách sinh viên (<span id="studentCount">0</span>)</h3>
+          <h3 style="margin-top:20px; margin-bottom:10px;">Danh sách sinh viên (<span id="studentCount">0</span>)</h3>
           <div class="table-wrap">
             <table>
               <thead>
@@ -271,8 +296,24 @@
           </div>
         </div>
       </section>
-    </div>
-  </main>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobileNav" class="mobile-nav hidden">
+    <button class="tab-btn active" data-tab="sessions">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span>Phiên GPS</span>
+    </button>
+    <button class="tab-btn" data-tab="report">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span>Báo cáo</span>
+    </button>
+    <button class="tab-btn" data-tab="classes">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      <span>Lớp & SV</span>
+    </button>
+  </nav>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/admin.js"></script>

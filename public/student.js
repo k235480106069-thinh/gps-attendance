@@ -44,10 +44,11 @@
   let currentCoords = null;
 
   const map = L.map('studentMap').setView([21.585, 105.806], 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap',
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 20,
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
   }).addTo(map);
+  setTimeout(() => map.invalidateSize(), 200);
 
   let roomMarker = null;
   let roomCircle = null;
@@ -84,7 +85,7 @@
     if (!currentCoords) {
       distanceCard.classList.add('hidden');
       gpsPill.classList.remove('ready');
-      gpsPillText.textContent = 'Chưa định vị';
+      gpsPillText.textContent = 'Chưa định vị GPS';
       return;
     }
 
@@ -92,7 +93,7 @@
     gpsPill.classList.add('ready');
     gpsPillText.textContent = `GPS ±${Math.round(currentCoords.accuracy)}m`;
 
-    gpsStatusEl.textContent = `Tọa độ: ${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)} • Sai số ±${Math.round(currentCoords.accuracy)}m`;
+    gpsStatusEl.textContent = `${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)} • Sai số ±${Math.round(currentCoords.accuracy)}m`;
 
     if (selectedSession) {
       const dist = haversineClient(
@@ -132,10 +133,10 @@
       roomMarker = L.marker(center).addTo(map).bindPopup(`Phòng học: ${selectedSession.title}`);
       roomCircle = L.circle(center, {
         radius: selectedSession.radius_m,
-        color: '#3b82f6',
+        color: '#4f46e5',
         weight: 2,
-        fillColor: '#3b82f6',
-        fillOpacity: 0.16,
+        fillColor: '#4f46e5',
+        fillOpacity: 0.14,
       }).addTo(map);
       bounds.push(center);
     }
@@ -146,16 +147,16 @@
         radius: 8,
         color: '#fff',
         weight: 2.5,
-        fillColor: '#10b981',
+        fillColor: '#059669',
         fillOpacity: 1,
       })
         .addTo(map)
         .bindPopup('Vị trí của bạn');
       userAccCircle = L.circle(pos, {
         radius: currentCoords.accuracy,
-        color: '#10b981',
+        color: '#059669',
         weight: 1,
-        fillOpacity: 0.08,
+        fillOpacity: 0.1,
       }).addTo(map);
       bounds.push(pos);
     }
@@ -193,12 +194,12 @@
         return `
           <div class="session-item ${isSel ? 'selected' : ''}" data-id="${s.id}" style="cursor:pointer;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong style="font-size:15px;">${s.class_code} — ${s.title}</strong>
+              <strong style="font-size:14.5px;">${s.class_code} — ${s.title}</strong>
               <span class="badge badge-green">Đang mở</span>
             </div>
-            <div class="muted" style="margin-top:6px;">
+            <div class="muted" style="margin-top:5px;">
               ${s.class_name}<br/>
-              Phạm vi: <b>${s.radius_m}m</b> • Hết hạn: <b>${s.end_time}</b>
+              Bán kính: <b>${s.radius_m}m</b> • Đóng lúc: <b>${s.end_time}</b>
             </div>
           </div>
         `;

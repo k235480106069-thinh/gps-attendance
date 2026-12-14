@@ -7,12 +7,13 @@
   let rosterFilter = 'all';
   let toastTimer = null;
 
-  const loginCard = document.getElementById('loginCard');
+  const loginView = document.getElementById('loginView');
   const loginError = document.getElementById('loginError');
   const pinInput = document.getElementById('pinInput');
   const btnLogin = document.getElementById('btnLogin');
   const btnLogout = document.getElementById('btnLogout');
   const adminApp = document.getElementById('adminApp');
+  const mobileNav = document.getElementById('mobileNav');
   const adminAlert = document.getElementById('adminAlert');
   const rosterSearch = document.getElementById('rosterSearch');
 
@@ -41,7 +42,7 @@
     return data;
   }
 
-  // ===== MAPS =====
+  // ===== MAPS (CartoDB Voyager clean tiles + proper invalidateSize) =====
   let pickerMap = null;
   let pickerMarker = null;
   let pickerCircle = null;
@@ -50,16 +51,21 @@
   let reportLayerGroup = null;
 
   function initPickerMap() {
-    if (pickerMap) return;
+    if (pickerMap) {
+      setTimeout(() => pickerMap.invalidateSize(), 150);
+      return;
+    }
     pickerMap = L.map('pickerMap').setView([21.585, 105.806], 15);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
     }).addTo(pickerMap);
 
     pickerMap.on('click', (e) => {
       setPickerCoords(e.latlng.lat, e.latlng.lng);
     });
+
+    setTimeout(() => pickerMap.invalidateSize(), 250);
   }
 
   function setPickerCoords(lat, lng) {
@@ -73,22 +79,26 @@
     pickerMarker = L.marker([lat, lng]).addTo(pickerMap);
     pickerCircle = L.circle([lat, lng], {
       radius,
-      color: '#3b82f6',
+      color: '#4f46e5',
       weight: 2,
-      fillColor: '#3b82f6',
-      fillOpacity: 0.16,
+      fillColor: '#4f46e5',
+      fillOpacity: 0.14,
     }).addTo(pickerMap);
     pickerMap.setView([lat, lng], 17);
   }
 
   function initReportMap() {
-    if (reportMap) return;
+    if (reportMap) {
+      setTimeout(() => reportMap.invalidateSize(), 150);
+      return;
+    }
     reportMap = L.map('reportMap').setView([21.585, 105.806], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
     }).addTo(reportMap);
     reportLayerGroup = L.layerGroup().addTo(reportMap);
+    setTimeout(() => reportMap.invalidateSize(), 250);
   }
 
   function switchTab(name) {
@@ -97,14 +107,51 @@
       el.classList.toggle('hidden', k !== name);
     });
     if (name === 'sessions' && pickerMap) {
-      setTimeout(() => pickerMap.invalidateSize(), 100);
+      setTimeout(() => pickerMap.invalidateSize(), 150);
     }
     if (name === 'report' && reportMap) {
-      setTimeout(() => reportMap.invalidateSize(), 100);
+      setTimeout(() => reportMap.invalidateSize(), 150);
     }
   }
 
   tabBtns.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  // ===== PRESET CHIPS =====
+  const radiusInput = document.getElementById('sessRadius');
+  const radiusVal = document.getElementById('radiusVal');
+  const durationInput = document.getElementById('sessDuration');
+
+  function syncRadiusPresets(val) {
+    document.querySelectorAll('#radiusPresets .preset-pill').forEach((p) => {
+      p.classList.toggle('active', Number(p.dataset.radius) === Number(val));
+    });
+  }
+
+  document.querySelectorAll('#radiusPresets .preset-pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      const val = Number(p.dataset.radius);
+      radiusInput.value = val;
+      radiusVal.textContent = val;
+      syncRadiusPresets(val);
+      if (pickerCircle) pickerCircle.setRadius(val);
+    });
+  });
+
+  radiusInput.addEventListener('input', (e) => {
+    radiusVal.textContent = e.target.value;
+    syncRadiusPresets(e.target.value);
+    if (pickerCircle) pickerCircle.setRadius(Number(e.target.value));
+  });
+
+  document.querySelectorAll('#durationPresets .preset-pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      const val = Number(p.dataset.dur);
+      durationInput.value = val;
+      document.querySelectorAll('#durationPresets .preset-pill').forEach((x) => {
+        x.classList.toggle('active', x === p);
+      });
+    });
+  });
 
   // ===== AUTH =====
   async function tryLogin(pin) {
@@ -119,8 +166,9 @@
 
       adminPin = pin;
       sessionStorage.setItem('gps_admin_pin', pin);
-      loginCard.classList.add('hidden');
+      loginView.classList.add('hidden');
       adminApp.classList.remove('hidden');
+      mobileNav.classList.remove('hidden');
       btnLogout.classList.remove('hidden');
 
       initPickerMap();
@@ -267,11 +315,6 @@
   });
 
   // ===== SESSIONS =====
-  document.getElementById('sessRadius').addEventListener('input', (e) => {
-    document.getElementById('radiusVal').textContent = e.target.value;
-    if (pickerCircle) pickerCircle.setRadius(Number(e.target.value));
-  });
-
   document.getElementById('btnAdminGps').addEventListener('click', () => {
     const btn = document.getElementById('btnAdminGps');
     if (!navigator.geolocation) {
@@ -301,8 +344,8 @@
     const title = document.getElementById('sessTitle').value.trim();
     const center_lat = Number(document.getElementById('sessLat').value);
     const center_lng = Number(document.getElementById('sessLng').value);
-    const radius_m = Number(document.getElementById('sessRadius').value);
-    const duration_min = Number(document.getElementById('sessDuration').value);
+    const radius_m = Number(radiusInput.value);
+    const duration_min = Number(durationInput.value);
 
     try {
       await api('/api/admin/sessions', {
@@ -338,7 +381,7 @@
               <span class="badge ${isOpen ? 'badge-green' : 'badge-gray'}">${isOpen ? 'Đang mở' : 'Đã đóng'}</span>
             </div>
             <div class="muted" style="margin:6px 0 12px;">
-              Có mặt: <b style="color:#6ee7b7;">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
+              Có mặt: <b style="color:var(--success);">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
             </div>
             <div class="row">
               <button class="btn btn-sm" data-view-report="${s.id}">Xem báo cáo</button>
@@ -448,7 +491,7 @@
     L.marker(center).addTo(reportLayerGroup).bindPopup(`Tâm phòng học (${session.radius_m}m)`);
     L.circle(center, {
       radius: session.radius_m,
-      color: '#3b82f6',
+      color: '#4f46e5',
       weight: 2,
       fillOpacity: 0.14,
     }).addTo(reportLayerGroup);
@@ -459,7 +502,7 @@
           radius: 7,
           color: '#fff',
           weight: 2,
-          fillColor: '#10b981',
+          fillColor: '#059669',
           fillOpacity: 1,
         })
           .addTo(reportLayerGroup)
@@ -472,7 +515,7 @@
         radius: 6,
         color: '#fff',
         weight: 1,
-        fillColor: '#f43f5e',
+        fillColor: '#e11d48',
         fillOpacity: 0.9,
       })
         .addTo(reportLayerGroup)
@@ -480,7 +523,7 @@
     });
 
     reportMap.setView(center, 17);
-    setTimeout(() => reportMap.invalidateSize(), 100);
+    setTimeout(() => reportMap.invalidateSize(), 200);
 
     renderRosterTable();
 
