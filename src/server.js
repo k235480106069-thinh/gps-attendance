@@ -10,7 +10,7 @@ const { buildSessionWorkbook } = require('./excel');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_PIN = process.env.ADMIN_PIN || '123456';
+const ADMIN_PIN = process.env.ADMIN_PIN || '9690';
 
 const upload = multer({
   storage: multer.memoryStorage(),

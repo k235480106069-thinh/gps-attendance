@@ -12,4 +12,4 @@ services:
       - key: TZ
         value: Asia/Ho_Chi_Minh
       - key: ADMIN_PIN
-        value: "123456"
+        value: "9690"
