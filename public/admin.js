@@ -3,6 +3,9 @@
   let adminPin = sessionStorage.getItem('gps_admin_pin') || '';
   let classesCache = [];
   let currentReportSessionId = null;
+  let currentRoster = [];
+  let rosterFilter = 'all';
+  let toastTimer = null;
 
   const loginCard = document.getElementById('loginCard');
   const loginError = document.getElementById('loginError');
@@ -11,8 +14,8 @@
   const btnLogout = document.getElementById('btnLogout');
   const adminApp = document.getElementById('adminApp');
   const adminAlert = document.getElementById('adminAlert');
+  const rosterSearch = document.getElementById('rosterSearch');
 
-  // Tabs
   const tabBtns = document.querySelectorAll('.tab-btn');
   const tabSections = {
     sessions: document.getElementById('tab-sessions'),
@@ -21,10 +24,11 @@
   };
 
   function showAlert(type, msg) {
-    adminAlert.className = `alert alert-${type}`;
+    if (toastTimer) clearTimeout(toastTimer);
+    adminAlert.className = `toast alert-${type}`;
     adminAlert.textContent = msg;
     adminAlert.classList.remove('hidden');
-    setTimeout(() => adminAlert.classList.add('hidden'), 5000);
+    toastTimer = setTimeout(() => adminAlert.classList.add('hidden'), 4200);
   }
 
   async function api(url, options = {}) {
@@ -47,7 +51,7 @@
 
   function initPickerMap() {
     if (pickerMap) return;
-    pickerMap = L.map('pickerMap').setView([10.7769, 106.7009], 15);
+    pickerMap = L.map('pickerMap').setView([21.585, 105.806], 15);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
@@ -70,6 +74,7 @@
     pickerCircle = L.circle([lat, lng], {
       radius,
       color: '#3b82f6',
+      weight: 2,
       fillColor: '#3b82f6',
       fillOpacity: 0.16,
     }).addTo(pickerMap);
@@ -78,7 +83,7 @@
 
   function initReportMap() {
     if (reportMap) return;
-    reportMap = L.map('reportMap').setView([10.7769, 106.7009], 16);
+    reportMap = L.map('reportMap').setView([21.585, 105.806], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
@@ -196,7 +201,7 @@
       });
       document.getElementById('newClassCode').value = '';
       document.getElementById('newClassName').value = '';
-      showAlert('success', 'Đã tạo lớp mới.');
+      showAlert('success', 'Đã tạo lớp học phần mới.');
       await loadClasses();
     } catch (err) {
       showAlert('danger', err.message);
@@ -268,16 +273,25 @@
   });
 
   document.getElementById('btnAdminGps').addEventListener('click', () => {
+    const btn = document.getElementById('btnAdminGps');
     if (!navigator.geolocation) {
       showAlert('danger', 'Trình duyệt không hỗ trợ GPS.');
       return;
     }
+    btn.classList.add('locating');
+    btn.disabled = true;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        btn.classList.remove('locating');
+        btn.disabled = false;
         setPickerCoords(pos.coords.latitude, pos.coords.longitude);
-        showAlert('success', `Đã lấy vị trí GV (sai số ±${Math.round(pos.coords.accuracy)}m).`);
+        showAlert('success', `Đã khóa vị trí GV (sai số ±${Math.round(pos.coords.accuracy)}m).`);
       },
-      () => showAlert('danger', 'Không lấy được GPS. Hãy bật quyền vị trí hoặc chạm lên bản đồ.'),
+      () => {
+        btn.classList.remove('locating');
+        btn.disabled = false;
+        showAlert('danger', 'Không lấy được GPS. Hãy bật quyền vị trí hoặc chạm lên bản đồ.');
+      },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   });
@@ -310,7 +324,7 @@
     const container = document.getElementById('adminSessionList');
 
     if (!list.length) {
-      container.innerHTML = '<div class="muted">Chưa có phiên nào.</div>';
+      container.innerHTML = '<div class="muted">Chưa có phiên nào. Hãy tạo phiên mới ở khung trên.</div>';
       return;
     }
 
@@ -320,17 +334,17 @@
         return `
           <div class="session-item">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong>#${s.id} ${s.class_code} - ${s.title}</strong>
+              <strong style="font-size:15px;">#${s.id} ${s.class_code} — ${s.title}</strong>
               <span class="badge ${isOpen ? 'badge-green' : 'badge-gray'}">${isOpen ? 'Đang mở' : 'Đã đóng'}</span>
             </div>
-            <div class="muted" style="margin:6px 0 10px;">
-              Có mặt: <b>${s.present_count}/${s.total_students}</b> | Bán kính: ${s.radius_m}m | Đóng: ${s.end_time}
+            <div class="muted" style="margin:6px 0 12px;">
+              Có mặt: <b style="color:#6ee7b7;">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
             </div>
             <div class="row">
               <button class="btn btn-sm" data-view-report="${s.id}">Xem báo cáo</button>
               <button class="btn btn-success btn-sm" data-export="${s.id}">Xuất Excel</button>
               <button class="btn btn-secondary btn-sm" data-copy-link="${s.id}">Copy link SV</button>
-              <button class="btn btn-secondary btn-sm" data-toggle="${s.id}">${s.is_open ? 'Đóng' : 'Mở lại'}</button>
+              <button class="btn btn-secondary btn-sm" data-toggle="${s.id}">${s.is_open ? 'Đóng phiên' : 'Mở lại'}</button>
             </div>
           </div>
         `;
@@ -347,7 +361,7 @@
       b.addEventListener('click', () => {
         const url = `${window.location.origin}/?session=${b.dataset.copyLink}`;
         navigator.clipboard?.writeText(url);
-        showAlert('success', `Đã copy link cho sinh viên: ${url}`);
+        showAlert('success', `Đã copy link SV: ${url}`);
       });
     });
     container.querySelectorAll('[data-toggle]').forEach((b) => {
@@ -366,6 +380,44 @@
     window.location.href = url;
   }
 
+  function renderRosterTable() {
+    const q = (rosterSearch?.value || '').trim().toLowerCase();
+    const filtered = currentRoster.filter((r) => {
+      if (rosterFilter !== 'all' && r.status !== rosterFilter) return false;
+      if (!q) return true;
+      return r.mssv.toLowerCase().includes(q) || r.full_name.toLowerCase().includes(q);
+    });
+
+    document.getElementById('rosterBody').innerHTML = filtered.length
+      ? filtered
+          .map(
+            (r) => `
+          <tr>
+            <td><strong>${r.mssv}</strong></td>
+            <td>${r.full_name}</td>
+            <td><span class="badge ${r.status === 'present' ? 'badge-green' : 'badge-red'}">${r.status === 'present' ? 'Có mặt' : 'Vắng'}</span></td>
+            <td>${r.distance_m != null ? `${r.distance_m}m` : '-'}</td>
+            <td>${r.accuracy_m != null ? `±${r.accuracy_m}m` : '-'}</td>
+            <td>${r.checked_at || '-'}</td>
+          </tr>
+        `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="muted">Không tìm thấy sinh viên phù hợp.</td></tr>';
+  }
+
+  document.querySelectorAll('[data-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      rosterFilter = chip.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+      renderRosterTable();
+    });
+  });
+
+  if (rosterSearch) {
+    rosterSearch.addEventListener('input', renderRosterTable);
+  }
+
   async function openReport(sessionId) {
     currentReportSessionId = sessionId;
     switchTab('report');
@@ -377,8 +429,9 @@
     if (!currentReportSessionId) return;
     const data = await api(`/api/admin/sessions/${currentReportSessionId}/report`);
     const { session, summary, roster, rejected } = data;
+    currentRoster = roster;
 
-    document.getElementById('reportTitle').textContent = `${session.class_code} - ${session.title}`;
+    document.getElementById('reportTitle').textContent = `${session.class_code} — ${session.title}`;
     document.getElementById('reportContent').classList.remove('hidden');
     document.getElementById('btnRefreshReport').classList.remove('hidden');
     document.getElementById('btnExportExcel').classList.remove('hidden');
@@ -387,14 +440,16 @@
     document.getElementById('stPresent').textContent = summary.present;
     document.getElementById('stAbsent').textContent = summary.absent;
     document.getElementById('stRejected').textContent = summary.rejected_count;
+    document.getElementById('stRate').textContent = `${summary.rate}%`;
+    document.getElementById('stRateBar').style.width = `${summary.rate}%`;
 
-    // Render map
     reportLayerGroup.clearLayers();
     const center = [session.center_lat, session.center_lng];
     L.marker(center).addTo(reportLayerGroup).bindPopup(`Tâm phòng học (${session.radius_m}m)`);
     L.circle(center, {
       radius: session.radius_m,
       color: '#3b82f6',
+      weight: 2,
       fillOpacity: 0.14,
     }).addTo(reportLayerGroup);
 
@@ -404,7 +459,7 @@
           radius: 7,
           color: '#fff',
           weight: 2,
-          fillColor: '#22c55e',
+          fillColor: '#10b981',
           fillOpacity: 1,
         })
           .addTo(reportLayerGroup)
@@ -417,7 +472,7 @@
         radius: 6,
         color: '#fff',
         weight: 1,
-        fillColor: '#ef4444',
+        fillColor: '#f43f5e',
         fillOpacity: 0.9,
       })
         .addTo(reportLayerGroup)
@@ -427,23 +482,8 @@
     reportMap.setView(center, 17);
     setTimeout(() => reportMap.invalidateSize(), 100);
 
-    // Render roster table
-    document.getElementById('rosterBody').innerHTML = roster
-      .map(
-        (r) => `
-        <tr>
-          <td><strong>${r.mssv}</strong></td>
-          <td>${r.full_name}</td>
-          <td><span class="badge ${r.status === 'present' ? 'badge-green' : 'badge-red'}">${r.status === 'present' ? 'Có mặt' : 'Vắng'}</span></td>
-          <td>${r.distance_m != null ? `${r.distance_m}m` : '-'}</td>
-          <td>${r.accuracy_m != null ? `±${r.accuracy_m}m` : '-'}</td>
-          <td>${r.checked_at || '-'}</td>
-        </tr>
-      `
-      )
-      .join('');
+    renderRosterTable();
 
-    // Render rejected table
     document.getElementById('rejectedBody').innerHTML = rejected.length
       ? rejected
           .map(
@@ -466,7 +506,6 @@
     if (currentReportSessionId) exportExcel(currentReportSessionId);
   });
 
-  // Auto login if PIN already in sessionStorage
   if (adminPin) {
     tryLogin(adminPin);
   }

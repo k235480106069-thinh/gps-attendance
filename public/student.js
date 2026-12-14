@@ -5,11 +5,16 @@
   const mssvInput = document.getElementById('mssvInput');
   const btnGetGps = document.getElementById('btnGetGps');
   const gpsStatusEl = document.getElementById('gpsStatus');
+  const gpsPill = document.getElementById('gpsPill');
+  const gpsPillText = document.getElementById('gpsPillText');
+  const distanceCard = document.getElementById('distanceCard');
+  const distValue = document.getElementById('distValue');
+  const distBadge = document.getElementById('distBadge');
+  const distBar = document.getElementById('distBar');
   const btnCheckin = document.getElementById('btnCheckin');
   const feedbackBox = document.getElementById('feedbackBox');
   const httpsWarning = document.getElementById('httpsWarning');
 
-  // Canh bao neu mo bang IP LAN khong phai HTTPS
   if (
     window.location.protocol !== 'https:' &&
     window.location.hostname !== 'localhost' &&
@@ -18,7 +23,6 @@
     httpsWarning.classList.remove('hidden');
   }
 
-  // Tao / doc ma dinh danh thiet bi ben vung
   function getDeviceId() {
     let id = localStorage.getItem('gps_device_id');
     if (!id) {
@@ -32,16 +36,14 @@
     return id;
   }
 
-  // Khoi phuc MSSV da nhap truoc do
   const savedMssv = localStorage.getItem('gps_last_mssv');
   if (savedMssv) mssvInput.value = savedMssv;
 
   let openSessions = [];
   let selectedSession = null;
-  let currentCoords = null; // { lat, lng, accuracy }
+  let currentCoords = null;
 
-  // Khoi tao ban do Leaflet
-  const map = L.map('studentMap').setView([10.7769, 106.7009], 15);
+  const map = L.map('studentMap').setView([21.585, 105.806], 15);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap',
@@ -78,6 +80,45 @@
     btnCheckin.disabled = !(selectedSession && currentCoords && mssvInput.value.trim().length > 0);
   }
 
+  function updateGpsCard() {
+    if (!currentCoords) {
+      distanceCard.classList.add('hidden');
+      gpsPill.classList.remove('ready');
+      gpsPillText.textContent = 'Chưa định vị';
+      return;
+    }
+
+    distanceCard.classList.remove('hidden');
+    gpsPill.classList.add('ready');
+    gpsPillText.textContent = `GPS ±${Math.round(currentCoords.accuracy)}m`;
+
+    gpsStatusEl.textContent = `Tọa độ: ${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)} • Sai số ±${Math.round(currentCoords.accuracy)}m`;
+
+    if (selectedSession) {
+      const dist = haversineClient(
+        selectedSession.center_lat,
+        selectedSession.center_lng,
+        currentCoords.lat,
+        currentCoords.lng
+      );
+      const rounded = Math.round(dist);
+      const inside = dist <= selectedSession.radius_m;
+      distValue.textContent = `${rounded} m / ${selectedSession.radius_m} m`;
+      distBadge.className = `badge ${inside ? 'badge-green' : 'badge-red'}`;
+      distBadge.textContent = inside ? 'Trong phạm vi' : 'Ngoài phạm vi';
+
+      const pct = Math.min(100, Math.round((dist / selectedSession.radius_m) * 100));
+      distBar.style.width = `${Math.max(8, pct)}%`;
+      distBar.classList.toggle('danger', !inside);
+    } else {
+      distValue.textContent = 'Đã khóa GPS';
+      distBadge.className = 'badge badge-gray';
+      distBadge.textContent = 'Chưa chọn buổi';
+      distBar.style.width = '50%';
+      distBar.classList.remove('danger');
+    }
+  }
+
   function renderMapLayers() {
     if (roomMarker) map.removeLayer(roomMarker);
     if (roomCircle) map.removeLayer(roomCircle);
@@ -92,6 +133,7 @@
       roomCircle = L.circle(center, {
         radius: selectedSession.radius_m,
         color: '#3b82f6',
+        weight: 2,
         fillColor: '#3b82f6',
         fillOpacity: 0.16,
       }).addTo(map);
@@ -103,15 +145,15 @@
       userMarker = L.circleMarker(pos, {
         radius: 8,
         color: '#fff',
-        weight: 2,
-        fillColor: '#22c55e',
+        weight: 2.5,
+        fillColor: '#10b981',
         fillOpacity: 1,
       })
         .addTo(map)
         .bindPopup('Vị trí của bạn');
       userAccCircle = L.circle(pos, {
         radius: currentCoords.accuracy,
-        color: '#22c55e',
+        color: '#10b981',
         weight: 1,
         fillOpacity: 0.08,
       }).addTo(map);
@@ -124,46 +166,25 @@
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
     }
 
-    updateGpsText();
-  }
-
-  function updateGpsText() {
-    if (!currentCoords) {
-      gpsStatusEl.textContent = 'Chưa lấy tọa độ GPS.';
-      return;
-    }
-    let text = `GPS: ${currentCoords.lat.toFixed(6)}, ${currentCoords.lng.toFixed(6)} | Sai số: ±${Math.round(currentCoords.accuracy)}m`;
-    if (selectedSession) {
-      const dist = haversineClient(
-        selectedSession.center_lat,
-        selectedSession.center_lng,
-        currentCoords.lat,
-        currentCoords.lng
-      );
-      const inside = dist <= selectedSession.radius_m;
-      text += ` | Cách lớp: ${Math.round(dist)}m (${inside ? 'TRONG PHẠM VI' : 'NGOÀI PHẠM VI'})`;
-    }
-    gpsStatusEl.textContent = text;
+    updateGpsCard();
   }
 
   function renderSessions() {
     if (!openSessions.length) {
       sessionListEl.innerHTML =
-        '<div class="alert alert-warn" style="margin:0;">Hiện chưa có phiên điểm danh nào đang mở.</div>';
+        '<div class="alert alert-warn" style="margin:0;">Hiện chưa có phiên điểm danh nào đang mở. Vui lòng đợi giảng viên mở phiên.</div>';
       selectedSession = null;
+      updateGpsCard();
       updateCheckinButton();
       return;
     }
 
-    // Tu dong chon neu chi co 1 phien hoac url co ?session=ID
     const params = new URLSearchParams(window.location.search);
     const paramId = Number(params.get('session'));
     if (!selectedSession) {
-      selectedSession =
-        openSessions.find((s) => s.id === paramId) || openSessions[0];
+      selectedSession = openSessions.find((s) => s.id === paramId) || openSessions[0];
     } else {
-      selectedSession =
-        openSessions.find((s) => s.id === selectedSession.id) || openSessions[0];
+      selectedSession = openSessions.find((s) => s.id === selectedSession.id) || openSessions[0];
     }
 
     sessionListEl.innerHTML = openSessions
@@ -172,12 +193,12 @@
         return `
           <div class="session-item ${isSel ? 'selected' : ''}" data-id="${s.id}" style="cursor:pointer;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong>${s.class_code} - ${s.title}</strong>
+              <strong style="font-size:15px;">${s.class_code} — ${s.title}</strong>
               <span class="badge badge-green">Đang mở</span>
             </div>
-            <div class="muted" style="margin-top:4px;">
+            <div class="muted" style="margin-top:6px;">
               ${s.class_name}<br/>
-              Bán kính: ${s.radius_m}m | Đóng lúc: ${s.end_time}
+              Phạm vi: <b>${s.radius_m}m</b> • Hết hạn: <b>${s.end_time}</b>
             </div>
           </div>
         `;
@@ -205,7 +226,7 @@
       openSessions = data.sessions || [];
       renderSessions();
     } catch {
-      sessionListEl.innerHTML = '<div class="alert alert-danger">Không kết nối được máy chủ.</div>';
+      sessionListEl.innerHTML = '<div class="alert alert-danger" style="margin:0;">Không kết nối được máy chủ.</div>';
     }
   }
 
@@ -219,7 +240,8 @@
       return;
     }
     btnGetGps.disabled = true;
-    btnGetGps.textContent = 'Đang dò vệ tinh GPS...';
+    btnGetGps.classList.add('locating');
+    btnGetGps.textContent = 'Đang dò tín hiệu vệ tinh GPS...';
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -229,15 +251,17 @@
           accuracy: pos.coords.accuracy,
         };
         btnGetGps.disabled = false;
+        btnGetGps.classList.remove('locating');
         btnGetGps.textContent = 'Cập nhật lại vị trí GPS';
         renderMapLayers();
         updateCheckinButton();
       },
       (err) => {
         btnGetGps.disabled = false;
+        btnGetGps.classList.remove('locating');
         btnGetGps.textContent = 'Lấy vị trí GPS hiện tại';
         let msg = 'Không lấy được vị trí GPS.';
-        if (err.code === 1) msg = 'Bạn đã từ chối quyền truy cập vị trí. Hãy bật quyền Vị trí cho trình duyệt.';
+        if (err.code === 1) msg = 'Bạn đã từ chối quyền vị trí. Hãy bật quyền Vị trí cho trình duyệt.';
         else if (err.code === 2) msg = 'Không xác định được vị trí. Hãy bật GPS trên điện thoại.';
         else if (err.code === 3) msg = 'Hết thời gian chờ GPS. Hãy đứng gần cửa sổ và thử lại.';
         showFeedback('danger', msg);
@@ -262,7 +286,7 @@
     localStorage.setItem('gps_last_mssv', mssv);
 
     btnCheckin.disabled = true;
-    btnCheckin.textContent = 'Đang gửi điểm danh...';
+    btnCheckin.textContent = 'Đang xác thực GPS...';
 
     try {
       const res = await fetch('/api/attendance/checkin', {
@@ -283,13 +307,13 @@
       } else {
         showFeedback(
           'success',
-          `${data.message} (Khoảng cách: ${data.data.distance_m}m, lúc ${data.data.checked_at})`
+          `${data.message} Khoảng cách: ${data.data.distance_m}m • Lúc ${data.data.checked_at}`
         );
       }
     } catch {
       showFeedback('danger', 'Lỗi kết nối máy chủ.');
     } finally {
-      btnCheckin.textContent = 'Điểm danh ngay';
+      btnCheckin.textContent = 'Xác nhận điểm danh ngay';
       updateCheckinButton();
     }
   });
