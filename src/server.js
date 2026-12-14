@@ -3,6 +3,7 @@ const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
+const QRCode = require('qrcode');
 const { db } = require('./db');
 const { haversineDistance, isValidCoord } = require('./geo');
 const { buildSessionWorkbook } = require('./excel');
@@ -460,18 +461,32 @@ app.get('/api/admin/sessions', requireAdmin, (_req, res) => {
   res.json({ sessions, server_time: nowLocalIso() });
 });
 
+function formatDefaultSessionTitle() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `Điểm danh ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 app.post('/api/admin/sessions', requireAdmin, (req, res) => {
   const { class_id, title, center_lat, center_lng, radius_m, max_accuracy_m, duration_min } = req.body || {};
-  const classId = Number(class_id);
+  let classId = Number(class_id);
+  if (!classId) {
+    const defCls = db.prepare('SELECT id FROM classes ORDER BY id ASC LIMIT 1').get();
+    if (!defCls) {
+      return res.status(400).json({ error: 'Chua co lop hoc nao trong he thong.' });
+    }
+    classId = defCls.id;
+  }
+
   const lat = Number(center_lat);
   const lng = Number(center_lng);
   const radius = Math.max(10, Math.min(2000, Number(radius_m || 80)));
   const maxAcc = Math.max(20, Math.min(1000, Number(max_accuracy_m || 120)));
   const duration = Math.max(1, Math.min(480, Number(duration_min || 15)));
-  const cleanTitle = String(title || '').trim();
+  const cleanTitle = String(title || '').trim() || formatDefaultSessionTitle();
 
-  if (!classId || !cleanTitle || !isValidCoord(lat, lng)) {
-    return res.status(400).json({ error: 'Thieu thong tin lop, tieu de hoac toa do GPS.' });
+  if (!isValidCoord(lat, lng)) {
+    return res.status(400).json({ error: 'Can lay vi tri GPS phong hoc truoc khi tao phien.' });
   }
 
   const startTime = nowLocalIso();
@@ -484,11 +499,44 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
     )
     .run(classId, cleanTitle, lat, lng, radius, maxAcc, startTime, endTime);
 
+  const cls = db.prepare('SELECT code, name FROM classes WHERE id = ?').get(classId);
+
   res.status(201).json({
     id: Number(info.lastInsertRowid),
+    class_code: cls?.code || '',
+    class_name: cls?.name || '',
+    title: cleanTitle,
+    radius_m: radius,
     start_time: startTime,
     end_time: endTime,
   });
+});
+
+app.get('/api/sessions/:id/qr', async (req, res) => {
+  const id = Number(req.params.id);
+  const s = db.prepare('SELECT id FROM sessions WHERE id = ?').get(id);
+  if (!s) return res.status(404).send('Khong tim thay phien.');
+
+  const proto = req.headers['x-forwarded-proto']?.split(',')[0] || req.protocol || 'https';
+  const host = req.get('host');
+  const checkinUrl = `${proto}://${host}/?session=${id}`;
+
+  try {
+    const pngBuffer = await QRCode.toBuffer(checkinUrl, {
+      type: 'png',
+      width: 520,
+      margin: 2,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.query.download === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="qr-diem-danh-phien-${id}.png"`);
+    }
+    res.send(pngBuffer);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
 });
 
 app.patch('/api/admin/sessions/:id/toggle', requireAdmin, (req, res) => {

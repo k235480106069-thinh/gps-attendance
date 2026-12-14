@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="/manifest.json" />
   <title>Cổng Giảng Viên — Điểm Danh GPS</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -21,7 +20,7 @@
         </div>
         <div>
           <h1 class="app-title">Cổng Giảng Viên</h1>
-          <span class="app-sub">Hệ thống điểm danh GPS • TNUT</span>
+          <span class="app-sub">Điểm danh GPS + Mã QR • TNUT</span>
         </div>
       </a>
       <div class="header-actions">
@@ -41,7 +40,7 @@
         </svg>
       </div>
       <h2 style="justify-content:center; font-size:20px;">Đăng nhập Giảng viên</h2>
-      <p class="muted" style="margin:6px 0 18px;">Nhập mã PIN để quản lý phiên điểm danh và tải báo cáo Excel</p>
+      <p class="muted" style="margin:6px 0 18px;">Nhập mã PIN để mở phiên điểm danh, tạo mã QR và xuất Excel</p>
       <div id="loginError" class="alert alert-danger hidden" style="text-align:left;"></div>
       <label for="pinInput" style="text-align:left;">Mã PIN quản trị</label>
       <input id="pinInput" type="password" inputmode="numeric" placeholder="Nhập mã PIN (mặc định: 123456)" />
@@ -55,8 +54,8 @@
     <aside class="sidebar">
       <div class="sidebar-label">Điều hướng</div>
       <button class="side-btn tab-btn active" data-tab="sessions">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        <span>Phiên điểm danh</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Phiên & Mã QR</span>
       </button>
       <button class="side-btn tab-btn" data-tab="report">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -68,8 +67,9 @@
       </button>
 
       <div class="side-info">
-        <strong>Mẹo dùng thực tế</strong>
-        Chạm lên bản đồ hoặc bấm "Lấy GPS" để đặt tâm phòng học. Cuối buổi nhớ bấm Xuất Excel để lưu trữ.
+        <strong>Thao tác nhanh 2 bước</strong>
+        1) Bấm lấy vị trí GPS của bạn.<br/>
+        2) Bấm tạo phiên → chiếu mã QR cho sinh viên quét.
       </div>
     </aside>
 
@@ -77,22 +77,22 @@
     <main>
       <div id="adminAlert" class="toast hidden"></div>
 
-      <!-- TAB 1: SESSIONS -->
+      <!-- TAB 1: SESSIONS & QR -->
       <section id="tab-sessions">
         <div class="card">
           <div class="card-head">
             <h2>Mở phiên điểm danh mới</h2>
-            <span class="badge badge-green">GPS Thực tế</span>
+            <span class="badge badge-green">GPS + QR</span>
           </div>
 
           <div class="split-editor">
             <!-- Left Form -->
             <div>
-              <label for="sessClassSelect" style="margin-top:0;">Lớp học phần</label>
+              <label for="sessClassSelect" style="margin-top:0;">Lớp học phần <span class="muted">(tùy chọn)</span></label>
               <select id="sessClassSelect"></select>
 
-              <label for="sessTitle">Tên buổi học</label>
-              <input id="sessTitle" type="text" placeholder="VD: Buổi 1 - Lý thuyết" />
+              <label for="sessTitle">Tên buổi học <span class="muted">(tùy chọn, để trống tự đặt theo ngày giờ)</span></label>
+              <input id="sessTitle" type="text" placeholder="Để trống sẽ tự đặt: Điểm danh ngày/giờ" />
 
               <label for="sessRadius">Bán kính cho phép: <strong id="radiusVal" style="color:var(--primary);">80</strong> m</label>
               <input id="sessRadius" type="range" min="20" max="500" step="10" value="80" />
@@ -113,35 +113,61 @@
                 <button type="button" class="preset-pill" data-dur="45">45 phút</button>
               </div>
 
-              <div class="grid-2">
-                <div>
-                  <label for="sessLat">Vĩ độ (Lat)</label>
-                  <input id="sessLat" type="number" step="any" placeholder="Tự điền khi chọn" />
-                </div>
-                <div>
-                  <label for="sessLng">Kinh độ (Lng)</label>
-                  <input id="sessLng" type="number" step="any" placeholder="Tự điền khi chọn" />
-                </div>
-              </div>
-
-              <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+              <div style="margin-top:14px;">
                 <button id="btnAdminGps" class="btn btn-secondary btn-full">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
                   Lấy vị trí GPS hiện tại của tôi
                 </button>
-                <button id="btnCreateSession" class="btn btn-success btn-full">
-                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                  Tạo & Mở phiên ngay
-                </button>
               </div>
+
+              <div id="gpsLockedBox" class="gps-locked-box hidden">
+                <span id="gpsLockedText">Đã lấy tọa độ GPS</span>
+                <span class="badge badge-green">Sẵn sàng</span>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="sessLat">Vĩ độ (Lat)</label>
+                  <input id="sessLat" type="number" step="any" placeholder="Tự điền khi bấm lấy GPS" />
+                </div>
+                <div>
+                  <label for="sessLng">Kinh độ (Lng)</label>
+                  <input id="sessLng" type="number" step="any" placeholder="Tự điền khi bấm lấy GPS" />
+                </div>
+              </div>
+
+              <button id="btnCreateSession" class="btn btn-success btn-full" style="margin-top:14px;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Tạo phiên & Sinh mã QR ngay
+              </button>
             </div>
 
-            <!-- Right Live Map -->
-            <div class="map-panel">
-              <div class="muted" style="margin-bottom:8px; font-weight:600;">
-                Chạm trực tiếp lên bản đồ để đặt tâm phòng học:
+            <!-- Right QR Preview Panel -->
+            <div id="qrPanel" class="qr-panel">
+              <div id="qrEmptyState">
+                <div class="login-icon" style="margin-bottom:12px;">
+                  <svg style="width:30px;height:30px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                </div>
+                <h3 style="justify-content:center; margin-bottom:6px;">Mã QR điểm danh</h3>
+                <p class="muted" style="max-width:260px; margin:0 auto;">
+                  Bấm <b>Lấy vị trí GPS</b> rồi bấm <b>Tạo phiên</b> — mã QR sẽ hiện ngay tại đây cho sinh viên quét bằng điện thoại.
+                </p>
               </div>
-              <div id="pickerMap" class="map-box tall"></div>
+
+              <div id="qrActiveState" class="hidden" style="width:100%;">
+                <span class="badge badge-green" id="qrSessionBadge">Đang mở</span>
+                <h3 id="qrSessionTitle" style="justify-content:center; margin:8px 0 2px;"></h3>
+                <div id="qrSessionMeta" class="muted"></div>
+                <div class="qr-img-box">
+                  <img id="qrPreviewImg" src="" alt="Mã QR điểm danh" />
+                </div>
+                <div id="qrUrlText" class="qr-url"></div>
+                <div class="row">
+                  <button id="btnQrZoom" class="btn btn-sm">Phóng to QR</button>
+                  <button id="btnQrCopy" class="btn btn-secondary btn-sm">Copy link</button>
+                  <a id="btnQrDownload" class="btn btn-success btn-sm" href="#" download>Tải ảnh QR</a>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -159,7 +185,7 @@
       <section id="tab-report" class="hidden">
         <div class="card">
           <div class="card-head" style="flex-wrap:wrap;">
-            <h2 id="reportTitle">Chọn 1 phiên ở mục Phiên điểm danh để xem báo cáo</h2>
+            <h2 id="reportTitle">Chọn 1 phiên ở mục Phiên & Mã QR để xem báo cáo</h2>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnRefreshReport" class="btn btn-secondary btn-sm hidden">Làm mới</button>
               <button id="btnExportExcel" class="btn btn-success btn-sm hidden">
@@ -186,8 +212,6 @@
                 <div id="stRateBar" class="progress-fill" style="width:0%;"></div>
               </div>
             </div>
-
-            <div id="reportMap" class="map-box" style="margin-bottom:16px;"></div>
 
             <h3>Danh sách điểm danh</h3>
             <div class="filter-bar">
@@ -299,11 +323,26 @@
     </main>
   </div>
 
+  <!-- Fullscreen QR Modal -->
+  <div id="qrModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <span class="badge badge-green">Quét mã để điểm danh GPS</span>
+      <h2 id="qrModalTitle" style="justify-content:center; margin:10px 0 4px;"></h2>
+      <div id="qrModalMeta" class="muted"></div>
+      <img id="qrModalImg" src="" alt="QR Phóng to" />
+      <div id="qrModalUrl" class="qr-url"></div>
+      <div class="row">
+        <a id="qrModalDownload" class="btn btn-success" href="#" download>Tải ảnh QR</a>
+        <button id="btnCloseQrModal" class="btn btn-secondary">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Bottom Navigation -->
   <nav id="mobileNav" class="mobile-nav hidden">
     <button class="tab-btn active" data-tab="sessions">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-      <span>Phiên GPS</span>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Phiên & QR</span>
     </button>
     <button class="tab-btn" data-tab="report">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -315,7 +354,6 @@
     </button>
   </nav>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="/manifest.json" />
   <title>Điểm Danh GPS — Sinh Viên</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -27,7 +26,7 @@
       <div class="header-actions">
         <a class="nav-link" href="/gv">
           <svg class="icon" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          Cổng Giảng viên
+          Giảng viên
         </a>
       </div>
     </div>
@@ -36,8 +35,8 @@
   <main class="student-shell">
     <div class="hero-card">
       <div>
-        <h2 class="hero-title">Điểm danh học phần bằng GPS</h2>
-        <p class="hero-desc">Chọn buổi học đang mở, nhập MSSV và xác thực vị trí ngay trên điện thoại.</p>
+        <h2 class="hero-title">Điểm danh bằng MSSV & GPS</h2>
+        <p class="hero-desc">Nhập MSSV, bật vị trí GPS và bấm xác nhận trong phạm vi lớp học.</p>
       </div>
       <div id="gpsPill" class="gps-pill">
         <span class="gps-dot"></span>
@@ -47,67 +46,54 @@
 
     <div id="httpsWarning" class="alert alert-warn hidden">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <div>Điện thoại bắt buộc truy cập bằng link <b>HTTPS</b> để lấy vị trí GPS thực tế.</div>
+      <div>Điện thoại bắt buộc truy cập qua <b>HTTPS</b> để lấy GPS thực tế.</div>
     </div>
 
     <div id="feedbackBox" class="alert hidden"></div>
 
-    <div class="student-grid">
-      <!-- Left: Session + MSSV -->
-      <div>
-        <section class="card">
-          <div class="card-head">
-            <h2><span class="step-badge">1</span> Chọn buổi học đang mở</h2>
-            <button id="btnRefreshSessions" class="btn btn-secondary btn-sm">Làm mới</button>
-          </div>
-          <div id="sessionList" class="muted">Đang tải danh sách phiên...</div>
-        </section>
+    <section class="card">
+      <div class="card-head">
+        <h2><span class="step-badge">1</span> Buổi học đang mở</h2>
+        <button id="btnRefreshSessions" class="btn btn-secondary btn-sm">Làm mới</button>
+      </div>
+      <div id="sessionList" class="muted">Đang tải danh sách phiên...</div>
+    </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2><span class="step-badge">2</span> Thông tin sinh viên</h2>
-          </div>
-          <label for="mssvInput">Mã số sinh viên (MSSV)</label>
-          <input id="mssvInput" type="text" placeholder="Ví dụ: K235480106069" autocomplete="off" />
-
-          <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
-            <button id="btnGetGps" class="btn btn-secondary btn-full">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
-              Lấy vị trí GPS hiện tại
-            </button>
-            <button id="btnCheckin" class="btn btn-success btn-full" disabled>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
-              Xác nhận điểm danh ngay
-            </button>
-          </div>
-        </section>
+    <section class="card">
+      <div class="card-head">
+        <h2><span class="step-badge">2</span> Xác thực MSSV & GPS</h2>
       </div>
 
-      <!-- Right: Live Distance + Map -->
-      <section class="card map-panel">
-        <div class="card-head">
-          <h2><span class="step-badge">3</span> Bản đồ & Phạm vi lớp học</h2>
-        </div>
+      <label for="mssvInput" style="margin-top:0;">Mã số sinh viên (MSSV)</label>
+      <input id="mssvInput" type="text" placeholder="Ví dụ: K235480106069" autocomplete="off" />
 
-        <div id="distanceCard" class="distance-card hidden">
-          <div class="distance-top">
-            <div>
-              <div class="distance-val" id="distValue">-- m</div>
-              <div class="distance-meta" id="gpsStatus">Chưa lấy tọa độ GPS.</div>
-            </div>
-            <span id="distBadge" class="badge badge-gray">Chưa xác định</span>
-          </div>
-          <div class="progress-track">
-            <div id="distBar" class="progress-fill" style="width:0%;"></div>
-          </div>
-        </div>
+      <div style="margin-top:14px;">
+        <button id="btnGetGps" class="btn btn-secondary btn-full">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
+          Lấy vị trí GPS hiện tại
+        </button>
+      </div>
 
-        <div id="studentMap" class="map-box tall"></div>
-      </section>
-    </div>
+      <div id="distanceCard" class="distance-card hidden" style="margin-top:14px;">
+        <div class="distance-top">
+          <div>
+            <div class="distance-val" id="distValue">-- m</div>
+            <div class="distance-meta" id="gpsStatus">Chưa lấy tọa độ GPS.</div>
+          </div>
+          <span id="distBadge" class="badge badge-gray">Chưa xác định</span>
+        </div>
+        <div class="progress-track">
+          <div id="distBar" class="progress-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <button id="btnCheckin" class="btn btn-success btn-full" style="margin-top:14px;" disabled>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+        Xác nhận điểm danh ngay
+      </button>
+    </section>
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/student.js"></script>
 </body>
 </html>

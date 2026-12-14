@@ -43,18 +43,6 @@
   let selectedSession = null;
   let currentCoords = null;
 
-  const map = L.map('studentMap').setView([21.585, 105.806], 15);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20,
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  }).addTo(map);
-  setTimeout(() => map.invalidateSize(), 200);
-
-  let roomMarker = null;
-  let roomCircle = null;
-  let userMarker = null;
-  let userAccCircle = null;
-
   function haversineClient(lat1, lng1, lat2, lng2) {
     const R = 6371000;
     const toRad = (d) => (d * Math.PI) / 180;
@@ -93,7 +81,7 @@
     gpsPill.classList.add('ready');
     gpsPillText.textContent = `GPS ±${Math.round(currentCoords.accuracy)}m`;
 
-    gpsStatusEl.textContent = `${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)} • Sai số ±${Math.round(currentCoords.accuracy)}m`;
+    gpsStatusEl.textContent = `Tọa độ: ${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)} • Sai số ±${Math.round(currentCoords.accuracy)}m`;
 
     if (selectedSession) {
       const dist = haversineClient(
@@ -118,56 +106,6 @@
       distBar.style.width = '50%';
       distBar.classList.remove('danger');
     }
-  }
-
-  function renderMapLayers() {
-    if (roomMarker) map.removeLayer(roomMarker);
-    if (roomCircle) map.removeLayer(roomCircle);
-    if (userMarker) map.removeLayer(userMarker);
-    if (userAccCircle) map.removeLayer(userAccCircle);
-
-    const bounds = [];
-
-    if (selectedSession) {
-      const center = [selectedSession.center_lat, selectedSession.center_lng];
-      roomMarker = L.marker(center).addTo(map).bindPopup(`Phòng học: ${selectedSession.title}`);
-      roomCircle = L.circle(center, {
-        radius: selectedSession.radius_m,
-        color: '#4f46e5',
-        weight: 2,
-        fillColor: '#4f46e5',
-        fillOpacity: 0.14,
-      }).addTo(map);
-      bounds.push(center);
-    }
-
-    if (currentCoords) {
-      const pos = [currentCoords.lat, currentCoords.lng];
-      userMarker = L.circleMarker(pos, {
-        radius: 8,
-        color: '#fff',
-        weight: 2.5,
-        fillColor: '#059669',
-        fillOpacity: 1,
-      })
-        .addTo(map)
-        .bindPopup('Vị trí của bạn');
-      userAccCircle = L.circle(pos, {
-        radius: currentCoords.accuracy,
-        color: '#059669',
-        weight: 1,
-        fillOpacity: 0.1,
-      }).addTo(map);
-      bounds.push(pos);
-    }
-
-    if (bounds.length === 1) {
-      map.setView(bounds[0], 17);
-    } else if (bounds.length === 2) {
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
-    }
-
-    updateGpsCard();
   }
 
   function renderSessions() {
@@ -211,12 +149,12 @@
         const id = Number(el.dataset.id);
         selectedSession = openSessions.find((s) => s.id === id) || null;
         renderSessions();
-        renderMapLayers();
+        updateGpsCard();
         updateCheckinButton();
       });
     });
 
-    renderMapLayers();
+    updateGpsCard();
     updateCheckinButton();
   }
 
@@ -254,7 +192,7 @@
         btnGetGps.disabled = false;
         btnGetGps.classList.remove('locating');
         btnGetGps.textContent = 'Cập nhật lại vị trí GPS';
-        renderMapLayers();
+        updateGpsCard();
         updateCheckinButton();
       },
       (err) => {

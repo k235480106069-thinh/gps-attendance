@@ -2,9 +2,11 @@
 (function () {
   let adminPin = sessionStorage.getItem('gps_admin_pin') || '';
   let classesCache = [];
+  let sessionsCache = [];
   let currentReportSessionId = null;
   let currentRoster = [];
   let rosterFilter = 'all';
+  let activeQrSession = null;
   let toastTimer = null;
 
   const loginView = document.getElementById('loginView');
@@ -16,6 +18,29 @@
   const mobileNav = document.getElementById('mobileNav');
   const adminAlert = document.getElementById('adminAlert');
   const rosterSearch = document.getElementById('rosterSearch');
+  const gpsLockedBox = document.getElementById('gpsLockedBox');
+  const gpsLockedText = document.getElementById('gpsLockedText');
+
+  // QR elements
+  const qrPanel = document.getElementById('qrPanel');
+  const qrEmptyState = document.getElementById('qrEmptyState');
+  const qrActiveState = document.getElementById('qrActiveState');
+  const qrSessionTitle = document.getElementById('qrSessionTitle');
+  const qrSessionMeta = document.getElementById('qrSessionMeta');
+  const qrPreviewImg = document.getElementById('qrPreviewImg');
+  const qrUrlText = document.getElementById('qrUrlText');
+  const btnQrZoom = document.getElementById('btnQrZoom');
+  const btnQrCopy = document.getElementById('btnQrCopy');
+  const btnQrDownload = document.getElementById('btnQrDownload');
+
+  // QR Modal
+  const qrModal = document.getElementById('qrModal');
+  const qrModalTitle = document.getElementById('qrModalTitle');
+  const qrModalMeta = document.getElementById('qrModalMeta');
+  const qrModalImg = document.getElementById('qrModalImg');
+  const qrModalUrl = document.getElementById('qrModalUrl');
+  const qrModalDownload = document.getElementById('qrModalDownload');
+  const btnCloseQrModal = document.getElementById('btnCloseQrModal');
 
   const tabBtns = document.querySelectorAll('.tab-btn');
   const tabSections = {
@@ -42,79 +67,59 @@
     return data;
   }
 
-  // ===== MAPS (CartoDB Voyager clean tiles + proper invalidateSize) =====
-  let pickerMap = null;
-  let pickerMarker = null;
-  let pickerCircle = null;
-
-  let reportMap = null;
-  let reportLayerGroup = null;
-
-  function initPickerMap() {
-    if (pickerMap) {
-      setTimeout(() => pickerMap.invalidateSize(), 150);
-      return;
-    }
-    pickerMap = L.map('pickerMap').setView([21.585, 105.806], 15);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(pickerMap);
-
-    pickerMap.on('click', (e) => {
-      setPickerCoords(e.latlng.lat, e.latlng.lng);
-    });
-
-    setTimeout(() => pickerMap.invalidateSize(), 250);
-  }
-
-  function setPickerCoords(lat, lng) {
-    document.getElementById('sessLat').value = lat.toFixed(6);
-    document.getElementById('sessLng').value = lng.toFixed(6);
-    const radius = Number(document.getElementById('sessRadius').value || 80);
-
-    if (pickerMarker) pickerMap.removeLayer(pickerMarker);
-    if (pickerCircle) pickerMap.removeLayer(pickerCircle);
-
-    pickerMarker = L.marker([lat, lng]).addTo(pickerMap);
-    pickerCircle = L.circle([lat, lng], {
-      radius,
-      color: '#4f46e5',
-      weight: 2,
-      fillColor: '#4f46e5',
-      fillOpacity: 0.14,
-    }).addTo(pickerMap);
-    pickerMap.setView([lat, lng], 17);
-  }
-
-  function initReportMap() {
-    if (reportMap) {
-      setTimeout(() => reportMap.invalidateSize(), 150);
-      return;
-    }
-    reportMap = L.map('reportMap').setView([21.585, 105.806], 16);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(reportMap);
-    reportLayerGroup = L.layerGroup().addTo(reportMap);
-    setTimeout(() => reportMap.invalidateSize(), 250);
-  }
-
   function switchTab(name) {
     tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     Object.entries(tabSections).forEach(([k, el]) => {
       el.classList.toggle('hidden', k !== name);
     });
-    if (name === 'sessions' && pickerMap) {
-      setTimeout(() => pickerMap.invalidateSize(), 150);
-    }
-    if (name === 'report' && reportMap) {
-      setTimeout(() => reportMap.invalidateSize(), 150);
-    }
   }
 
   tabBtns.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  // ===== QR DISPLAY =====
+  function showQrInPanel(sess) {
+    activeQrSession = sess;
+    const url = `${window.location.origin}/?session=${sess.id}`;
+    const qrSrc = `/api/sessions/${sess.id}/qr?t=${Date.now()}`;
+    const dlSrc = `/api/sessions/${sess.id}/qr?download=1`;
+
+    qrPanel.classList.add('has-qr');
+    qrEmptyState.classList.add('hidden');
+    qrActiveState.classList.remove('hidden');
+
+    qrSessionTitle.textContent = `${sess.class_code || ''} — ${sess.title}`;
+    qrSessionMeta.textContent = `Bán kính: ${sess.radius_m}m • Hết hạn: ${sess.end_time}`;
+    qrPreviewImg.src = qrSrc;
+    qrUrlText.textContent = url;
+    btnQrDownload.href = dlSrc;
+  }
+
+  function openQrModal(sess) {
+    showQrInPanel(sess);
+    const url = `${window.location.origin}/?session=${sess.id}`;
+    qrModalTitle.textContent = `${sess.class_code || ''} — ${sess.title}`;
+    qrModalMeta.textContent = `Bán kính cho phép: ${sess.radius_m}m • Đóng lúc: ${sess.end_time}`;
+    qrModalImg.src = `/api/sessions/${sess.id}/qr?t=${Date.now()}`;
+    qrModalUrl.textContent = url;
+    qrModalDownload.href = `/api/sessions/${sess.id}/qr?download=1`;
+    qrModal.classList.remove('hidden');
+  }
+
+  btnQrZoom.addEventListener('click', () => {
+    if (activeQrSession) openQrModal(activeQrSession);
+  });
+
+  btnQrCopy.addEventListener('click', () => {
+    if (!activeQrSession) return;
+    const url = `${window.location.origin}/?session=${activeQrSession.id}`;
+    navigator.clipboard?.writeText(url);
+    showAlert('success', `Đã copy link điểm danh: ${url}`);
+  });
+
+  btnCloseQrModal.addEventListener('click', () => qrModal.classList.add('hidden'));
+  qrModal.addEventListener('click', (e) => {
+    if (e.target === qrModal) qrModal.classList.add('hidden');
+  });
 
   // ===== PRESET CHIPS =====
   const radiusInput = document.getElementById('sessRadius');
@@ -133,20 +138,17 @@
       radiusInput.value = val;
       radiusVal.textContent = val;
       syncRadiusPresets(val);
-      if (pickerCircle) pickerCircle.setRadius(val);
     });
   });
 
   radiusInput.addEventListener('input', (e) => {
     radiusVal.textContent = e.target.value;
     syncRadiusPresets(e.target.value);
-    if (pickerCircle) pickerCircle.setRadius(Number(e.target.value));
   });
 
   document.querySelectorAll('#durationPresets .preset-pill').forEach((p) => {
     p.addEventListener('click', () => {
-      const val = Number(p.dataset.dur);
-      durationInput.value = val;
+      durationInput.value = Number(p.dataset.dur);
       document.querySelectorAll('#durationPresets .preset-pill').forEach((x) => {
         x.classList.toggle('active', x === p);
       });
@@ -171,7 +173,6 @@
       mobileNav.classList.remove('hidden');
       btnLogout.classList.remove('hidden');
 
-      initPickerMap();
       await loadClasses();
       await loadSessions();
     } catch (err) {
@@ -194,12 +195,17 @@
     const data = await api('/api/admin/classes');
     classesCache = data.classes || [];
 
-    const optionsHtml = classesCache
+    const sessOptions = [
+      '<option value="">-- Mặc định (Tự chọn lớp đầu tiên) --</option>',
+      ...classesCache.map((c) => `<option value="${c.id}">${c.code} - ${c.name} (${c.student_count} SV)</option>`),
+    ].join('');
+
+    const manageOptions = classesCache
       .map((c) => `<option value="${c.id}">${c.code} - ${c.name} (${c.student_count} SV)</option>`)
       .join('');
 
-    document.getElementById('sessClassSelect').innerHTML = optionsHtml || '<option value="">Chưa có lớp</option>';
-    document.getElementById('manageClassSelect').innerHTML = optionsHtml || '<option value="">Chưa có lớp</option>';
+    document.getElementById('sessClassSelect').innerHTML = sessOptions;
+    document.getElementById('manageClassSelect').innerHTML = manageOptions || '<option value="">Chưa có lớp</option>';
 
     if (classesCache.length > 0) {
       await loadStudents(Number(document.getElementById('manageClassSelect').value));
@@ -327,20 +333,26 @@
       (pos) => {
         btn.classList.remove('locating');
         btn.disabled = false;
-        setPickerCoords(pos.coords.latitude, pos.coords.longitude);
-        showAlert('success', `Đã khóa vị trí GV (sai số ±${Math.round(pos.coords.accuracy)}m).`);
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        document.getElementById('sessLat').value = lat;
+        document.getElementById('sessLng').value = lng;
+        gpsLockedBox.classList.remove('hidden');
+        gpsLockedText.textContent = `GPS: ${lat}, ${lng} (±${Math.round(pos.coords.accuracy)}m)`;
+        showAlert('success', `Đã khóa vị trí GPS (sai số ±${Math.round(pos.coords.accuracy)}m).`);
       },
       () => {
         btn.classList.remove('locating');
         btn.disabled = false;
-        showAlert('danger', 'Không lấy được GPS. Hãy bật quyền vị trí hoặc chạm lên bản đồ.');
+        showAlert('danger', 'Không lấy được GPS. Hãy bật quyền Vị trí cho trình duyệt.');
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   });
 
   document.getElementById('btnCreateSession').addEventListener('click', async () => {
-    const class_id = Number(document.getElementById('sessClassSelect').value);
+    const rawClassId = document.getElementById('sessClassSelect').value;
+    const class_id = rawClassId ? Number(rawClassId) : undefined;
     const title = document.getElementById('sessTitle').value.trim();
     const center_lat = Number(document.getElementById('sessLat').value);
     const center_lng = Number(document.getElementById('sessLng').value);
@@ -348,13 +360,14 @@
     const duration_min = Number(durationInput.value);
 
     try {
-      await api('/api/admin/sessions', {
+      const created = await api('/api/admin/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ class_id, title, center_lat, center_lng, radius_m, duration_min }),
       });
       document.getElementById('sessTitle').value = '';
-      showAlert('success', 'Đã mở phiên điểm danh mới!');
+      showAlert('success', 'Đã mở phiên và tạo mã QR!');
+      showQrInPanel(created);
       await loadSessions();
     } catch (err) {
       showAlert('danger', err.message);
@@ -363,15 +376,20 @@
 
   async function loadSessions() {
     const data = await api('/api/admin/sessions');
-    const list = data.sessions || [];
+    sessionsCache = data.sessions || [];
     const container = document.getElementById('adminSessionList');
 
-    if (!list.length) {
-      container.innerHTML = '<div class="muted">Chưa có phiên nào. Hãy tạo phiên mới ở khung trên.</div>';
+    if (!sessionsCache.length) {
+      container.innerHTML = '<div class="muted">Chưa có phiên nào. Hãy bấm Lấy GPS rồi tạo phiên mới.</div>';
       return;
     }
 
-    container.innerHTML = list
+    // Tu dong hien QR phien moi nhat neu khung QR dang trong
+    if (!activeQrSession && sessionsCache.length > 0) {
+      showQrInPanel(sessionsCache[0]);
+    }
+
+    container.innerHTML = sessionsCache
       .map((s) => {
         const isOpen = s.is_open && s.end_time >= data.server_time;
         return `
@@ -384,28 +402,27 @@
               Có mặt: <b style="color:var(--success);">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
             </div>
             <div class="row">
-              <button class="btn btn-sm" data-view-report="${s.id}">Xem báo cáo</button>
+              <button class="btn btn-sm" data-show-qr="${s.id}">Hiện mã QR</button>
+              <button class="btn btn-secondary btn-sm" data-view-report="${s.id}">Báo cáo</button>
               <button class="btn btn-success btn-sm" data-export="${s.id}">Xuất Excel</button>
-              <button class="btn btn-secondary btn-sm" data-copy-link="${s.id}">Copy link SV</button>
-              <button class="btn btn-secondary btn-sm" data-toggle="${s.id}">${s.is_open ? 'Đóng phiên' : 'Mở lại'}</button>
+              <button class="btn btn-secondary btn-sm" data-toggle="${s.id}">${s.is_open ? 'Đóng' : 'Mở lại'}</button>
             </div>
           </div>
         `;
       })
       .join('');
 
+    container.querySelectorAll('[data-show-qr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sess = sessionsCache.find((x) => x.id === Number(b.dataset.showQr));
+        if (sess) openQrModal(sess);
+      });
+    });
     container.querySelectorAll('[data-view-report]').forEach((b) => {
       b.addEventListener('click', () => openReport(Number(b.dataset.viewReport)));
     });
     container.querySelectorAll('[data-export]').forEach((b) => {
       b.addEventListener('click', () => exportExcel(Number(b.dataset.export)));
-    });
-    container.querySelectorAll('[data-copy-link]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const url = `${window.location.origin}/?session=${b.dataset.copyLink}`;
-        navigator.clipboard?.writeText(url);
-        showAlert('success', `Đã copy link SV: ${url}`);
-      });
     });
     container.querySelectorAll('[data-toggle]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -464,7 +481,6 @@
   async function openReport(sessionId) {
     currentReportSessionId = sessionId;
     switchTab('report');
-    initReportMap();
     await refreshReport();
   }
 
@@ -485,45 +501,6 @@
     document.getElementById('stRejected').textContent = summary.rejected_count;
     document.getElementById('stRate').textContent = `${summary.rate}%`;
     document.getElementById('stRateBar').style.width = `${summary.rate}%`;
-
-    reportLayerGroup.clearLayers();
-    const center = [session.center_lat, session.center_lng];
-    L.marker(center).addTo(reportLayerGroup).bindPopup(`Tâm phòng học (${session.radius_m}m)`);
-    L.circle(center, {
-      radius: session.radius_m,
-      color: '#4f46e5',
-      weight: 2,
-      fillOpacity: 0.14,
-    }).addTo(reportLayerGroup);
-
-    roster.forEach((r) => {
-      if (r.status === 'present' && r.lat != null) {
-        L.circleMarker([r.lat, r.lng], {
-          radius: 7,
-          color: '#fff',
-          weight: 2,
-          fillColor: '#059669',
-          fillOpacity: 1,
-        })
-          .addTo(reportLayerGroup)
-          .bindPopup(`${r.mssv} - ${r.full_name} (${Math.round(r.distance_m)}m)`);
-      }
-    });
-
-    rejected.forEach((r) => {
-      L.circleMarker([r.lat, r.lng], {
-        radius: 6,
-        color: '#fff',
-        weight: 1,
-        fillColor: '#e11d48',
-        fillOpacity: 0.9,
-      })
-        .addTo(reportLayerGroup)
-        .bindPopup(`BỊ CHẶN: ${r.mssv} - ${r.reject_reason}`);
-    });
-
-    reportMap.setView(center, 17);
-    setTimeout(() => reportMap.invalidateSize(), 200);
 
     renderRosterTable();
 
