@@ -59,7 +59,7 @@
       </button>
       <button class="side-btn tab-btn" data-tab="report">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <span>Báo cáo & Excel</span>
+        <span>Bảng điểm danh</span>
       </button>
       <button class="side-btn tab-btn" data-tab="classes">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -188,18 +188,29 @@
         </div>
       </section>
 
-      <!-- TAB 2: REPORT & EXCEL -->
+      <!-- TAB 2: BANG DIEM DANH (LIVE) -->
       <section id="tab-report" class="hidden">
         <div class="card">
           <div class="card-head" style="flex-wrap:wrap;">
-            <h2 id="reportTitle">Chọn 1 phiên ở mục Phiên & Mã QR để xem báo cáo</h2>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <h2 id="reportTitle">Bảng điểm danh trực tiếp</h2>
+              <span id="liveBadge" class="live-pill hidden">
+                <span class="live-dot"></span>
+                <span id="liveText">Đang cập nhật liên tục</span>
+              </span>
+            </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="btnRefreshReport" class="btn btn-secondary btn-sm hidden">Làm mới</button>
+              <button id="btnRefreshReport" class="btn btn-secondary btn-sm hidden">Cập nhật ngay</button>
               <button id="btnExportExcel" class="btn btn-success btn-sm hidden">
                 <svg class="icon" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Xuất Excel (.xlsx)
               </button>
             </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <label for="reportSessionSelect" style="margin-top:0;">Chọn phiên điểm danh</label>
+            <select id="reportSessionSelect"></select>
           </div>
 
           <div id="reportContent" class="hidden">
@@ -357,7 +368,7 @@
     </button>
     <button class="tab-btn" data-tab="report">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      <span>Báo cáo</span>
+      <span>Điểm danh</span>
     </button>
     <button class="tab-btn" data-tab="classes">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>

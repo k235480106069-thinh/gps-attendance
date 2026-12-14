@@ -7,6 +7,8 @@
   let currentRoster = [];
   let rosterFilter = 'all';
   let activeQrSession = null;
+  let activeTab = 'sessions';
+  let liveTimer = null;
   let toastTimer = null;
 
   const loginView = document.getElementById('loginView');
@@ -18,6 +20,9 @@
   const mobileNav = document.getElementById('mobileNav');
   const adminAlert = document.getElementById('adminAlert');
   const rosterSearch = document.getElementById('rosterSearch');
+  const reportSessionSelect = document.getElementById('reportSessionSelect');
+  const liveBadge = document.getElementById('liveBadge');
+  const liveText = document.getElementById('liveText');
   const gpsLockedBox = document.getElementById('gpsLockedBox');
   const gpsLockedText = document.getElementById('gpsLockedText');
 
@@ -70,10 +75,32 @@
   }
 
   function switchTab(name) {
+    activeTab = name;
     tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     Object.entries(tabSections).forEach(([k, el]) => {
       el.classList.toggle('hidden', k !== name);
     });
+    if (name === 'report') {
+      if (!currentReportSessionId && sessionsCache.length > 0) {
+        currentReportSessionId = sessionsCache[0].id;
+        if (reportSessionSelect) reportSessionSelect.value = String(currentReportSessionId);
+      }
+      if (currentReportSessionId) {
+        refreshReport();
+      }
+    }
+  }
+
+  function startLivePolling() {
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = setInterval(() => {
+      if (!adminPin || document.hidden) return;
+      if (activeTab === 'report' && currentReportSessionId) {
+        refreshReport(true);
+      } else if (activeTab === 'sessions') {
+        loadSessions(true);
+      }
+    }, 3000);
   }
 
   tabBtns.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -184,6 +211,7 @@
 
       await loadClasses();
       await loadSessions();
+      startLivePolling();
     } catch (err) {
       loginError.textContent = err.message;
       loginError.classList.remove('hidden');
@@ -385,10 +413,28 @@
     }
   });
 
-  async function loadSessions() {
-    const data = await api('/api/admin/sessions');
+  async function loadSessions(silent = false) {
+    let data;
+    try {
+      data = await api('/api/admin/sessions');
+    } catch {
+      if (!silent) showAlert('danger', 'Không tải được danh sách phiên.');
+      return;
+    }
     sessionsCache = data.sessions || [];
     const container = document.getElementById('adminSessionList');
+
+    // Cap nhat dropdown phien trong tab Bang diem danh
+    if (reportSessionSelect) {
+      reportSessionSelect.innerHTML = sessionsCache.length
+        ? sessionsCache
+            .map((s) => `<option value="${s.id}">#${s.id} ${s.class_code} — ${s.title} (${s.present_count}/${s.total_students})</option>`)
+            .join('')
+        : '<option value="">Chưa có phiên nào</option>';
+      if (currentReportSessionId) {
+        reportSessionSelect.value = String(currentReportSessionId);
+      }
+    }
 
     if (!sessionsCache.length) {
       container.innerHTML = '<div class="muted">Chưa có phiên nào. Hãy bấm Lấy GPS rồi tạo phiên mới.</div>';
@@ -414,7 +460,7 @@
             </div>
             <div class="row">
               <button class="btn btn-sm" data-show-qr="${s.id}">Hiện mã QR</button>
-              <button class="btn btn-secondary btn-sm" data-view-report="${s.id}">Báo cáo</button>
+              <button class="btn btn-secondary btn-sm" data-view-report="${s.id}">Bảng điểm danh</button>
               <button class="btn btn-success btn-sm" data-export="${s.id}">Xuất Excel</button>
               <button class="btn btn-secondary btn-sm" data-toggle="${s.id}">${s.is_open ? 'Đóng' : 'Mở lại'}</button>
             </div>
@@ -489,15 +535,32 @@
     rosterSearch.addEventListener('input', renderRosterTable);
   }
 
+  if (reportSessionSelect) {
+    reportSessionSelect.addEventListener('change', () => {
+      const id = Number(reportSessionSelect.value);
+      if (id) {
+        currentReportSessionId = id;
+        refreshReport();
+      }
+    });
+  }
+
   async function openReport(sessionId) {
     currentReportSessionId = sessionId;
+    if (reportSessionSelect) reportSessionSelect.value = String(sessionId);
     switchTab('report');
     await refreshReport();
   }
 
-  async function refreshReport() {
+  async function refreshReport(silent = false) {
     if (!currentReportSessionId) return;
-    const data = await api(`/api/admin/sessions/${currentReportSessionId}/report`);
+    let data;
+    try {
+      data = await api(`/api/admin/sessions/${currentReportSessionId}/report`);
+    } catch {
+      if (!silent) showAlert('danger', 'Không tải được bảng điểm danh.');
+      return;
+    }
     const { session, summary, roster, rejected } = data;
     currentRoster = roster;
 
@@ -505,6 +568,11 @@
     document.getElementById('reportContent').classList.remove('hidden');
     document.getElementById('btnRefreshReport').classList.remove('hidden');
     document.getElementById('btnExportExcel').classList.remove('hidden');
+    if (liveBadge && liveText) {
+      liveBadge.classList.remove('hidden');
+      const nowStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      liveText.textContent = `Tự cập nhật • ${nowStr}`;
+    }
 
     document.getElementById('stTotal').textContent = summary.total;
     document.getElementById('stPresent').textContent = summary.present;
