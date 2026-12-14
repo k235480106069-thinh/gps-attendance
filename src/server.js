@@ -185,12 +185,14 @@ app.get('/api/students/lookup', (req, res) => {
 });
 
 app.post('/api/attendance/checkin', (req, res) => {
-  const { sessionId, mssv, sessionCode, lat, lng, accuracy, deviceId } = req.body || {};
+  const { sessionId, mssv, sessionCode, lat, lng, accuracy, deviceId, browserFp, hwSig } = req.body || {};
 
   const sid = Number(sessionId);
   const cleanMssv = String(mssv || '').trim().toUpperCase();
   const cleanCode = String(sessionCode || '').trim().toUpperCase();
   const cleanDevice = String(deviceId || '').trim().slice(0, 80);
+  const cleanBrowserFp = String(browserFp || '').trim().slice(0, 80);
+  const cleanHwSig = String(hwSig || '').trim().slice(0, 80);
   const numLat = Number(lat);
   const numLng = Number(lng);
   const numAcc = Number(accuracy);
@@ -222,14 +224,14 @@ app.post('/api/attendance/checkin', (req, res) => {
 
   const insertLog = db.prepare(
     `INSERT INTO attendance_logs
-      (session_id, mssv, lat, lng, accuracy_m, distance_m, device_id, ip_address, status, reject_reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (session_id, mssv, lat, lng, accuracy_m, distance_m, device_id, browser_fp, hw_sig, ip_address, status, reject_reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   // 0. Kiem tra ma buoi hoc (bat buoc dung neu phien co ma)
   const expectedCode = String(session.session_code || '').trim().toUpperCase();
   if (expectedCode && cleanCode !== expectedCode) {
-    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', 'Sai ma buoi hoc');
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', 'Sai ma buoi hoc');
     return res.status(403).json({
       error: 'Sai mã buổi học. Vui lòng nhập đúng mã do giảng viên cung cấp.',
     });
@@ -241,7 +243,7 @@ app.post('/api/attendance/checkin', (req, res) => {
     .get(session.class_id, cleanMssv);
 
   if (!student) {
-    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', 'MSSV khong thuoc lop nay');
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', 'MSSV khong thuoc lop nay');
     return res.status(404).json({ error: `MSSV ${cleanMssv} khong co trong danh sach lop.` });
   }
 
@@ -256,26 +258,63 @@ app.post('/api/attendance/checkin', (req, res) => {
     });
   }
 
-  // 3. Chong diem danh ho: 1 thiet bi chi duoc 1 MSSV / phien
+  // 3A. Chong diem danh ho lop 1: Trung device_id (localStorage / cookie)
   const existingDevice = db
     .prepare("SELECT mssv FROM attendance_logs WHERE session_id = ? AND device_id = ? AND status = 'present'")
     .get(sid, cleanDevice);
 
   if (existingDevice) {
-    const reason = `Trung thiet bi voi MSSV ${existingDevice.mssv}`;
-    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', reason);
+    const reason = `Trung thiet bi (DeviceID) voi MSSV ${existingDevice.mssv}`;
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
     return res.status(403).json({
-      error: `Thiet bi nay da dung de diem danh cho MSSV ${existingDevice.mssv}. Khong the diem danh ho.`,
+      error: `Thiết bị này đã điểm danh cho MSSV ${existingDevice.mssv}. Không thể điểm danh hộ.`,
     });
+  }
+
+  // 3B. Chong diem danh ho lop 2: Trung dau van tay trinh duyet (chan tab an danh / xoa cookie / doi Wi-Fi sang 4G)
+  if (cleanBrowserFp) {
+    const existingFp = db
+      .prepare("SELECT mssv FROM attendance_logs WHERE session_id = ? AND browser_fp = ? AND status = 'present'")
+      .get(sid, cleanBrowserFp);
+    if (existingFp) {
+      const reason = `Trung dau van tay trinh duyet (an danh/doi mang) voi MSSV ${existingFp.mssv}`;
+      insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
+      return res.status(403).json({
+        error: `Phát hiện thiết bị đã điểm danh cho MSSV ${existingFp.mssv} (chặn ẩn danh / đổi mạng).`,
+      });
+    }
+  }
+
+  // 3C. Chong diem danh ho lop 3: 1 may mo 2 app / 2 trinh duyet khac nhau (ke ca doi Wi-Fi sang 4G)
+  // Kiem tra trung chu ky phan cung (GPU + Man hinh + DPI + CPU + Timezone) + cung vi tri GPS (<= 20m trong 5 phut) hoac cung IP
+  if (cleanHwSig) {
+    const sameHwLogs = db
+      .prepare(
+        "SELECT mssv, lat, lng, accuracy_m, ip_address, checked_at FROM attendance_logs WHERE session_id = ? AND hw_sig = ? AND status = 'present'"
+      )
+      .all(sid, cleanHwSig);
+
+    for (const prev of sameHwLogs) {
+      const pairDist = haversineDistance(prev.lat, prev.lng, numLat, numLng);
+      const sameIp = prev.ip_address === ip;
+      const sameFix = pairDist <= 20 || (Math.abs(prev.accuracy_m - roundedAcc) <= 2 && pairDist <= 35);
+      if (sameIp || sameFix) {
+        const reason = `Nghi van 1 may dung 2 app diem danh ho MSSV ${prev.mssv} (trung phan cung, lech ${Math.round(pairDist)}m)`;
+        insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
+        return res.status(403).json({
+          error: `Phát hiện dùng chung thiết bị (2 app/trình duyệt) đã điểm danh cho MSSV ${prev.mssv}. Không thể điểm danh hộ.`,
+        });
+      }
+    }
   }
 
   // 4. Kiem tra sai so GPS (linh hoat trong nha / laptop, chi chan tin hieu qua ao > maxAllowedAcc)
   const effectiveMaxAcc = Math.max(session.max_accuracy_m || 500, session.radius_m * 2, 500);
   if (numAcc > effectiveMaxAcc) {
     const reason = `Sai so GPS qua lon (${roundedAcc}m > ${effectiveMaxAcc}m)`;
-    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', reason);
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
     return res.status(400).json({
-      error: `Tin hieu GPS qua yeu (sai so ${roundedAcc}m, yeu cau <= ${effectiveMaxAcc}m). Hay bat GPS do chinh xac cao va thu lai.`,
+      error: `Tín hiệu GPS quá yếu (sai số ${roundedAcc}m, yêu cầu <= ${effectiveMaxAcc}m). Hãy bật GPS độ chính xác cao và thử lại.`,
       distance_m: roundedDist,
       accuracy_m: roundedAcc,
     });
@@ -284,21 +323,27 @@ app.post('/api/attendance/checkin', (req, res) => {
   // 5. Kiem tra khoang cach Haversine
   if (distance > session.radius_m) {
     const reason = `Ngoai pham vi (${roundedDist}m > ${session.radius_m}m)`;
-    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', reason);
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
     return res.status(403).json({
-      error: `Ban dang o ngoai pham vi lop hoc (${roundedDist}m, cho phep <= ${session.radius_m}m).`,
+      error: `Bạn đang ở ngoài phạm vi lớp học (${roundedDist}m, cho phép <= ${session.radius_m}m).`,
       distance_m: roundedDist,
       radius_m: session.radius_m,
     });
   }
 
   // Thanh cong
-  insertLog.run(sid, student.mssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'present', null);
+  insertLog.run(sid, student.mssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'present', null);
+
+  const clsInfo = db.prepare('SELECT code, name FROM classes WHERE id = ?').get(session.class_id);
 
   res.json({
     ok: true,
-    message: `Diem danh thanh cong cho ${student.full_name} (${student.mssv})!`,
+    message: `Điểm danh thành công cho ${student.full_name} (${student.mssv})!`,
     data: {
+      session_id: sid,
+      session_title: session.title,
+      class_code: clsInfo?.code || '',
+      class_name: clsInfo?.name || '',
       mssv: student.mssv,
       full_name: student.full_name,
       distance_m: roundedDist,

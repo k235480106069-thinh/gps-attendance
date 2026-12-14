@@ -56,6 +56,8 @@ db.exec(`
     accuracy_m REAL NOT NULL,
     distance_m REAL NOT NULL,
     device_id TEXT NOT NULL,
+    browser_fp TEXT NOT NULL DEFAULT '',
+    hw_sig TEXT NOT NULL DEFAULT '',
     ip_address TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('present', 'rejected')),
     reject_reason TEXT,
@@ -69,10 +71,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_logs_session_device ON attendance_logs(session_id, device_id);
 `);
 
-// Migration an toan cho DB cu chua co cot session_code
+// Migration an toan cho DB cu
 const sessCols = db.prepare('PRAGMA table_info(sessions)').all();
 if (!sessCols.some((c) => c.name === 'session_code')) {
   db.exec("ALTER TABLE sessions ADD COLUMN session_code TEXT NOT NULL DEFAULT ''");
+}
+const logCols = db.prepare('PRAGMA table_info(attendance_logs)').all();
+if (!logCols.some((c) => c.name === 'browser_fp')) {
+  db.exec("ALTER TABLE attendance_logs ADD COLUMN browser_fp TEXT NOT NULL DEFAULT ''");
+}
+if (!logCols.some((c) => c.name === 'hw_sig')) {
+  db.exec("ALTER TABLE attendance_logs ADD COLUMN hw_sig TEXT NOT NULL DEFAULT ''");
 }
 
 const TEE444_STUDENTS = [

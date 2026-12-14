@@ -1,5 +1,9 @@
 // public/student.js
 (function () {
+  const checkinMainView = document.getElementById('checkinMainView');
+  const successScreen = document.getElementById('successScreen');
+  const btnBackHome = document.getElementById('btnBackHome');
+
   const sessionListEl = document.getElementById('sessionList');
   const btnRefreshSessions = document.getElementById('btnRefreshSessions');
   const mssvInput = document.getElementById('mssvInput');
@@ -25,23 +29,140 @@
     httpsWarning.classList.remove('hidden');
   }
 
+  // ===== MULTI-STORAGE DEVICE ID (localStorage + Cookie) =====
+  function readCookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function writeCookie(name, val) {
+    document.cookie = `${name}=${encodeURIComponent(val)}; max-age=31536000; path=/; SameSite=Lax`;
+  }
+
   function getDeviceId() {
-    let id = localStorage.getItem('gps_device_id');
+    let id = localStorage.getItem('gps_device_id') || readCookie('gps_device_id');
     if (!id) {
       const rand =
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       id = `dev_${rand.slice(0, 24)}`;
-      localStorage.setItem('gps_device_id', id);
     }
+    localStorage.setItem('gps_device_id', id);
+    writeCookie('gps_device_id', id);
     return id;
   }
 
+  // ===== CROSS-BROWSER HARDWARE SIGNATURE + BROWSER FINGERPRINT =====
+  async function sha256Hex(str) {
+    if (window.crypto && window.crypto.subtle) {
+      const data = new TextEncoder().encode(str);
+      const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 32);
+    }
+    // Fallback FNV-1a
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `fnv_${(h >>> 0).toString(16)}`;
+  }
+
+  function getWebGLRenderer() {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (!gl) return 'nogl';
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (!dbg) return 'nomask';
+      return `${gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)}|${gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)}`;
+    } catch {
+      return 'glerr';
+    }
+  }
+
+  function getCanvasSig() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 220;
+      c.height = 42;
+      const ctx = c.getContext('2d');
+      ctx.textBaseline = 'top';
+      ctx.font = '15px Arial';
+      ctx.fillStyle = '#4f46e5';
+      ctx.fillRect(4, 4, 90, 24);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText('TNUT-GPS-59KMT', 8, 10);
+      return c.toDataURL().slice(-64);
+    } catch {
+      return 'nocanvas';
+    }
+  }
+
+  let cachedFingerprints = null;
+  async function getFingerprints() {
+    if (cachedFingerprints) return cachedFingerprints;
+
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const dpr = Math.round((window.devicePixelRatio || 1) * 100);
+    const sw = Math.min(screen.width || 0, screen.height || 0);
+    const sh = Math.max(screen.width || 0, screen.height || 0);
+    const glInfo = getWebGLRenderer();
+
+    // Chu ky phan cung dung chung giua 2 trinh duyet / 2 app tren cung 1 may
+    const hwRaw = [
+      sw,
+      sh,
+      dpr,
+      screen.colorDepth || 0,
+      navigator.hardwareConcurrency || 0,
+      navigator.maxTouchPoints || 0,
+      tz,
+      glInfo,
+    ].join('|');
+
+    // Dau van tay trinh duyet (giu nguyen ke ca tab an danh / xoa cookie / doi Wi-Fi -> 4G)
+    const fpRaw = [
+      hwRaw,
+      getCanvasSig(),
+      navigator.platform || '',
+      navigator.language || '',
+    ].join('||');
+
+    const [hwSig, browserFp] = await Promise.all([sha256Hex(hwRaw), sha256Hex(fpRaw)]);
+    cachedFingerprints = { hwSig, browserFp };
+    return cachedFingerprints;
+  }
+
+  // ===== SUCCESS SCREEN =====
+  function showSuccessScreen(data) {
+    document.getElementById('rcName').textContent = data.full_name || '-';
+    document.getElementById('rcMssv').textContent = data.mssv || '-';
+    document.getElementById('rcClass').textContent = data.class_code
+      ? `${data.class_code}${data.class_name ? ` — ${data.class_name}` : ''}`
+      : '-';
+    document.getElementById('rcSession').textContent = data.session_title || '-';
+    document.getElementById('rcDistance').textContent = `${data.distance_m} m (Sai số ±${data.accuracy_m}m)`;
+    document.getElementById('rcTime').textContent = data.checked_at || '-';
+
+    checkinMainView.classList.add('hidden');
+    successScreen.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  btnBackHome.addEventListener('click', () => {
+    successScreen.classList.add('hidden');
+    checkinMainView.classList.remove('hidden');
+  });
+
+  // ===== INIT STATE =====
   const savedMssv = localStorage.getItem('gps_last_mssv');
   if (savedMssv) mssvInput.value = savedMssv;
 
-  // Tu dong dien ma buoi hoc neu quet QR hoac mo tu link co ?code=...
   const initParams = new URLSearchParams(window.location.search);
   const urlCode = (initParams.get('code') || '').trim().toUpperCase();
   if (urlCode) {
@@ -283,9 +404,10 @@
     localStorage.setItem('gps_last_mssv', mssv);
 
     btnCheckin.disabled = true;
-    btnCheckin.textContent = 'Đang xác thực GPS...';
+    btnCheckin.textContent = 'Đang xác thực GPS & thiết bị...';
 
     try {
+      const { hwSig, browserFp } = await getFingerprints();
       const res = await fetch('/api/attendance/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -297,16 +419,16 @@
           lng: currentCoords.lng,
           accuracy: currentCoords.accuracy,
           deviceId: getDeviceId(),
+          browserFp,
+          hwSig,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         showFeedback('danger', data.error || 'Điểm danh thất bại.');
       } else {
-        showFeedback(
-          'success',
-          `${data.message} Khoảng cách: ${data.data.distance_m}m • Lúc ${data.data.checked_at}`
-        );
+        localStorage.setItem(`gps_receipt_${selectedSession.id}`, JSON.stringify(data.data));
+        showSuccessScreen(data.data);
       }
     } catch {
       showFeedback('danger', 'Lỗi kết nối máy chủ.');
@@ -316,5 +438,7 @@
     }
   });
 
+  // Pre-warm fingerprints & load sessions
+  getFingerprints();
   loadOpenSessions();
 })();
