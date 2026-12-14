@@ -161,7 +161,15 @@ const TEE444_STUDENTS = [
   ['K235480106081', 'Nguyễn Thị Như Ý'],
 ];
 
-function seedDefaultClass() {
+const DEFAULT_CLASSES = [
+  ['TEE444', 'Hệ quản trị cơ sở dữ liệu phân tán (59KMT - GV: Nguyễn Thị Hương)'],
+  ['TEE443', 'Đảm bảo chất lượng và Kiểm thử phần mềm (59KMT)'],
+  ['TEE0419', 'Phát triển ứng dụng trên thiết bị di động (59KMT)'],
+  ['WSH442', 'Thực tập chuyên ngành Công nghệ phần mềm (59KMT)'],
+  ['TEE321', 'Xử lý ảnh (59KMT)'],
+];
+
+function seedDefaultClasses() {
   // Xoa lop mau cu IT101 neu chua co du lieu phien
   const oldClass = db.prepare("SELECT id FROM classes WHERE code = 'IT101'").get();
   if (oldClass) {
@@ -171,25 +179,29 @@ function seedDefaultClass() {
     }
   }
 
-  let cls = db.prepare("SELECT id FROM classes WHERE code = 'TEE444'").get();
-  let classId;
-  if (!cls) {
-    const res = db
-      .prepare('INSERT INTO classes (code, name) VALUES (?, ?)')
-      .run('TEE444', 'Nhóm 59KMT - GV: Nguyễn Thị Hương (HK2 2026-2027)');
-    classId = Number(res.lastInsertRowid);
-  } else {
-    classId = cls.id;
-  }
-
   const insertStudent = db.prepare(
     'INSERT OR IGNORE INTO students (class_id, mssv, full_name) VALUES (?, ?, ?)'
   );
-  for (const [mssv, fullName] of TEE444_STUDENTS) {
-    insertStudent.run(classId, mssv, fullName);
+
+  for (const [code, name] of DEFAULT_CLASSES) {
+    let cls = db.prepare('SELECT id, name FROM classes WHERE code = ?').get(code);
+    let classId;
+    if (!cls) {
+      const res = db.prepare('INSERT INTO classes (code, name) VALUES (?, ?)').run(code, name);
+      classId = Number(res.lastInsertRowid);
+    } else {
+      classId = cls.id;
+      if (code === 'TEE444' && !cls.name.includes('Hệ quản trị')) {
+        db.prepare('UPDATE classes SET name = ? WHERE id = ?').run(name, classId);
+      }
+    }
+
+    for (const [mssv, fullName] of TEE444_STUDENTS) {
+      insertStudent.run(classId, mssv, fullName);
+    }
   }
 }
 
-seedDefaultClass();
+seedDefaultClasses();
 
 module.exports = { db, DB_PATH };
