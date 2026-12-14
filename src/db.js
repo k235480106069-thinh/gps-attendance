@@ -35,6 +35,7 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
     title TEXT NOT NULL,
+    session_code TEXT NOT NULL DEFAULT '',
     center_lat REAL NOT NULL,
     center_lng REAL NOT NULL,
     radius_m INTEGER NOT NULL DEFAULT 80,
@@ -67,6 +68,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_logs_session_mssv ON attendance_logs(session_id, mssv);
   CREATE INDEX IF NOT EXISTS idx_logs_session_device ON attendance_logs(session_id, device_id);
 `);
+
+// Migration an toan cho DB cu chua co cot session_code
+const sessCols = db.prepare('PRAGMA table_info(sessions)').all();
+if (!sessCols.some((c) => c.name === 'session_code')) {
+  db.exec("ALTER TABLE sessions ADD COLUMN session_code TEXT NOT NULL DEFAULT ''");
+}
 
 const TEE444_STUDENTS = [
   ['K235480106002', 'Nguyễn Văn An'],

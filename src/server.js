@@ -161,10 +161,11 @@ app.get('/api/sessions/open', (_req, res) => {
 });
 
 app.post('/api/attendance/checkin', (req, res) => {
-  const { sessionId, mssv, lat, lng, accuracy, deviceId } = req.body || {};
+  const { sessionId, mssv, sessionCode, lat, lng, accuracy, deviceId } = req.body || {};
 
   const sid = Number(sessionId);
   const cleanMssv = String(mssv || '').trim().toUpperCase();
+  const cleanCode = String(sessionCode || '').trim().toUpperCase();
   const cleanDevice = String(deviceId || '').trim().slice(0, 80);
   const numLat = Number(lat);
   const numLng = Number(lng);
@@ -200,6 +201,15 @@ app.post('/api/attendance/checkin', (req, res) => {
       (session_id, mssv, lat, lng, accuracy_m, distance_m, device_id, ip_address, status, reject_reason)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
+
+  // 0. Kiem tra ma buoi hoc (bat buoc dung neu phien co ma)
+  const expectedCode = String(session.session_code || '').trim().toUpperCase();
+  if (expectedCode && cleanCode !== expectedCode) {
+    insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, ip, 'rejected', 'Sai ma buoi hoc');
+    return res.status(403).json({
+      error: 'Sai mã buổi học. Vui lòng nhập đúng mã do giảng viên cung cấp.',
+    });
+  }
 
   // 1. Kiem tra MSSV co trong lop khong
   const student = db
@@ -467,8 +477,17 @@ function formatDefaultSessionTitle() {
   return `Điểm danh ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function generateSessionCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
 app.post('/api/admin/sessions', requireAdmin, (req, res) => {
-  const { class_id, title, center_lat, center_lng, radius_m, max_accuracy_m, duration_min } = req.body || {};
+  const { class_id, title, session_code, center_lat, center_lng, radius_m, max_accuracy_m, duration_min } = req.body || {};
   let classId = Number(class_id);
   if (!classId) {
     const defCls = db.prepare('SELECT id FROM classes ORDER BY id ASC LIMIT 1').get();
@@ -484,6 +503,7 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
   const maxAcc = Math.max(20, Math.min(1000, Number(max_accuracy_m || 120)));
   const duration = Math.max(1, Math.min(480, Number(duration_min || 15)));
   const cleanTitle = String(title || '').trim() || formatDefaultSessionTitle();
+  const cleanSessionCode = String(session_code || '').trim().toUpperCase().slice(0, 20) || generateSessionCode();
 
   if (!isValidCoord(lat, lng)) {
     return res.status(400).json({ error: 'Can lay vi tri GPS phong hoc truoc khi tao phien.' });
@@ -494,10 +514,10 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO sessions (class_id, title, center_lat, center_lng, radius_m, max_accuracy_m, start_time, end_time, is_open)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+      `INSERT INTO sessions (class_id, title, session_code, center_lat, center_lng, radius_m, max_accuracy_m, start_time, end_time, is_open)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
     )
-    .run(classId, cleanTitle, lat, lng, radius, maxAcc, startTime, endTime);
+    .run(classId, cleanTitle, cleanSessionCode, lat, lng, radius, maxAcc, startTime, endTime);
 
   const cls = db.prepare('SELECT code, name FROM classes WHERE id = ?').get(classId);
 
@@ -506,6 +526,7 @@ app.post('/api/admin/sessions', requireAdmin, (req, res) => {
     class_code: cls?.code || '',
     class_name: cls?.name || '',
     title: cleanTitle,
+    session_code: cleanSessionCode,
     radius_m: radius,
     start_time: startTime,
     end_time: endTime,

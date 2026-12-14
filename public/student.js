@@ -3,6 +3,7 @@
   const sessionListEl = document.getElementById('sessionList');
   const btnRefreshSessions = document.getElementById('btnRefreshSessions');
   const mssvInput = document.getElementById('mssvInput');
+  const sessionCodeInput = document.getElementById('sessionCodeInput');
   const btnGetGps = document.getElementById('btnGetGps');
   const gpsStatusEl = document.getElementById('gpsStatus');
   const gpsPill = document.getElementById('gpsPill');
@@ -66,7 +67,12 @@
   }
 
   function updateCheckinButton() {
-    btnCheckin.disabled = !(selectedSession && currentCoords && mssvInput.value.trim().length > 0);
+    btnCheckin.disabled = !(
+      selectedSession &&
+      currentCoords &&
+      mssvInput.value.trim().length > 0 &&
+      sessionCodeInput.value.trim().length > 0
+    );
   }
 
   function updateGpsCard() {
@@ -171,6 +177,7 @@
 
   btnRefreshSessions.addEventListener('click', loadOpenSessions);
   mssvInput.addEventListener('input', updateCheckinButton);
+  sessionCodeInput.addEventListener('input', updateCheckinButton);
 
   btnGetGps.addEventListener('click', () => {
     clearFeedback();
@@ -218,8 +225,13 @@
     if (!selectedSession || !currentCoords) return;
 
     const mssv = mssvInput.value.trim().toUpperCase();
+    const sessionCode = sessionCodeInput.value.trim().toUpperCase();
     if (!mssv) {
       showFeedback('danger', 'Vui lòng nhập MSSV.');
+      return;
+    }
+    if (!sessionCode) {
+      showFeedback('danger', 'Vui lòng nhập mã buổi học.');
       return;
     }
     localStorage.setItem('gps_last_mssv', mssv);
@@ -234,6 +246,7 @@
         body: JSON.stringify({
           sessionId: selectedSession.id,
           mssv,
+          sessionCode,
           lat: currentCoords.lat,
           lng: currentCoords.lng,
           accuracy: currentCoords.accuracy,

@@ -27,6 +27,7 @@
   const qrActiveState = document.getElementById('qrActiveState');
   const qrSessionTitle = document.getElementById('qrSessionTitle');
   const qrSessionMeta = document.getElementById('qrSessionMeta');
+  const qrSessionCode = document.getElementById('qrSessionCode');
   const qrPreviewImg = document.getElementById('qrPreviewImg');
   const qrUrlText = document.getElementById('qrUrlText');
   const btnQrZoom = document.getElementById('btnQrZoom');
@@ -37,6 +38,7 @@
   const qrModal = document.getElementById('qrModal');
   const qrModalTitle = document.getElementById('qrModalTitle');
   const qrModalMeta = document.getElementById('qrModalMeta');
+  const qrModalCode = document.getElementById('qrModalCode');
   const qrModalImg = document.getElementById('qrModalImg');
   const qrModalUrl = document.getElementById('qrModalUrl');
   const qrModalDownload = document.getElementById('qrModalDownload');
@@ -89,6 +91,7 @@
 
     qrSessionTitle.textContent = `${sess.class_code || ''} — ${sess.title}`;
     qrSessionMeta.textContent = `Bán kính: ${sess.radius_m}m • Hết hạn: ${sess.end_time}`;
+    qrSessionCode.textContent = sess.session_code || 'KHÔNG CÓ';
     qrPreviewImg.src = qrSrc;
     qrUrlText.textContent = url;
     btnQrDownload.href = dlSrc;
@@ -99,6 +102,7 @@
     const url = `${window.location.origin}/?session=${sess.id}`;
     qrModalTitle.textContent = `${sess.class_code || ''} — ${sess.title}`;
     qrModalMeta.textContent = `Bán kính cho phép: ${sess.radius_m}m • Đóng lúc: ${sess.end_time}`;
+    qrModalCode.textContent = sess.session_code || 'KHÔNG CÓ';
     qrModalImg.src = `/api/sessions/${sess.id}/qr?t=${Date.now()}`;
     qrModalUrl.textContent = url;
     qrModalDownload.href = `/api/sessions/${sess.id}/qr?download=1`;
@@ -354,6 +358,7 @@
     const rawClassId = document.getElementById('sessClassSelect').value;
     const class_id = rawClassId ? Number(rawClassId) : undefined;
     const title = document.getElementById('sessTitle').value.trim();
+    const session_code = document.getElementById('sessCode').value.trim();
     const center_lat = Number(document.getElementById('sessLat').value);
     const center_lng = Number(document.getElementById('sessLng').value);
     const radius_m = Number(radiusInput.value);
@@ -363,10 +368,11 @@
       const created = await api('/api/admin/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ class_id, title, center_lat, center_lng, radius_m, duration_min }),
+        body: JSON.stringify({ class_id, title, session_code, center_lat, center_lng, radius_m, duration_min }),
       });
       document.getElementById('sessTitle').value = '';
-      showAlert('success', 'Đã mở phiên và tạo mã QR!');
+      document.getElementById('sessCode').value = '';
+      showAlert('success', `Đã mở phiên! Mã buổi học: ${created.session_code}`);
       showQrInPanel(created);
       await loadSessions();
     } catch (err) {
@@ -399,7 +405,7 @@
               <span class="badge ${isOpen ? 'badge-green' : 'badge-gray'}">${isOpen ? 'Đang mở' : 'Đã đóng'}</span>
             </div>
             <div class="muted" style="margin:6px 0 12px;">
-              Có mặt: <b style="color:var(--success);">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
+              Mã buổi học: <b style="color:var(--primary); font-family:monospace; font-size:14px;">${s.session_code || '-'}</b> • Có mặt: <b style="color:var(--success);">${s.present_count}/${s.total_students}</b> • Bán kính: <b>${s.radius_m}m</b> • Đóng: ${s.end_time}
             </div>
             <div class="row">
               <button class="btn btn-sm" data-show-qr="${s.id}">Hiện mã QR</button>

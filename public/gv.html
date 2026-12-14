@@ -94,6 +94,9 @@
               <label for="sessTitle">Tên buổi học <span class="muted">(tùy chọn, để trống tự đặt theo ngày giờ)</span></label>
               <input id="sessTitle" type="text" placeholder="Để trống sẽ tự đặt: Điểm danh ngày/giờ" />
 
+              <label for="sessCode">Mã buổi học <span class="muted">(tùy chọn, để trống tự sinh ngẫu nhiên 6 ký tự)</span></label>
+              <input id="sessCode" class="code-input" type="text" maxlength="20" placeholder="VD: 59KMT1 hoặc để trống" />
+
               <label for="sessRadius">Bán kính cho phép: <strong id="radiusVal" style="color:var(--primary);">80</strong> m</label>
               <input id="sessRadius" type="range" min="20" max="500" step="10" value="80" />
               <div class="preset-row" id="radiusPresets">
@@ -158,6 +161,10 @@
                 <span class="badge badge-green" id="qrSessionBadge">Đang mở</span>
                 <h3 id="qrSessionTitle" style="justify-content:center; margin:8px 0 2px;"></h3>
                 <div id="qrSessionMeta" class="muted"></div>
+                <div class="session-code-box">
+                  <span class="session-code-label">Mã buổi học</span>
+                  <span id="qrSessionCode" class="session-code-val">------</span>
+                </div>
                 <div class="qr-img-box">
                   <img id="qrPreviewImg" src="" alt="Mã QR điểm danh" />
                 </div>
@@ -326,9 +333,13 @@
   <!-- Fullscreen QR Modal -->
   <div id="qrModal" class="modal-backdrop hidden">
     <div class="modal-box">
-      <span class="badge badge-green">Quét mã để điểm danh GPS</span>
+      <span class="badge badge-green">Quét mã & Nhập mã buổi học</span>
       <h2 id="qrModalTitle" style="justify-content:center; margin:10px 0 4px;"></h2>
       <div id="qrModalMeta" class="muted"></div>
+      <div class="session-code-box" style="margin-top:12px;">
+        <span class="session-code-label">Mã buổi học</span>
+        <span id="qrModalCode" class="session-code-val" style="font-size:34px;">------</span>
+      </div>
       <img id="qrModalImg" src="" alt="QR Phóng to" />
       <div id="qrModalUrl" class="qr-url"></div>
       <div class="row">

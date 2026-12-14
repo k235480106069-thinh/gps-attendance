@@ -95,6 +95,7 @@ async function buildSessionWorkbook(report) {
     ['Ma lop', session.class_code],
     ['Ten lop', session.class_name],
     ['Buoi diem danh', session.title],
+    ['Ma buoi hoc', session.session_code || ''],
     ['Thoi gian bat dau', session.start_time],
     ['Thoi gian ket thuc', session.end_time],
     ['Toa do tam (Lat, Lng)', `${session.center_lat}, ${session.center_lng}`],
