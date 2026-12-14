@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Quản Trị Điểm Danh GPS - Giảng Viên</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1 class="app-title">Giảng Viên - GPS</h1>
+    <div style="display:flex; gap:8px;">
+      <a class="nav-link" href="/">Trang SV</a>
+      <button id="btnLogout" class="btn btn-secondary btn-sm hidden">Thoát</button>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <!-- Login Card -->
+    <section id="loginCard" class="card" style="max-width:420px; margin:24px auto;">
+      <h2>Đăng nhập Giảng viên</h2>
+      <div id="loginError" class="alert alert-danger hidden"></div>
+      <label for="pinInput">Mã PIN quản trị (mặc định: 123456)</label>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="Nhập mã PIN" />
+      <button id="btnLogin" class="btn btn-full" style="margin-top:12px;">Đăng nhập</button>
+    </section>
+
+    <!-- Admin Workspace -->
+    <div id="adminApp" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="sessions">Phiên điểm danh</button>
+        <button class="tab-btn" data-tab="report">Báo cáo & Excel</button>
+        <button class="tab-btn" data-tab="classes">Lớp & Sinh viên</button>
+      </div>
+
+      <div id="adminAlert" class="alert hidden"></div>
+
+      <!-- TAB 1: SESSIONS -->
+      <section id="tab-sessions">
+        <div class="card">
+          <h2>Mở phiên điểm danh mới</h2>
+          <div class="grid-2">
+            <div>
+              <label for="sessClassSelect">Chọn lớp</label>
+              <select id="sessClassSelect"></select>
+            </div>
+            <div>
+              <label for="sessTitle">Tên buổi học</label>
+              <input id="sessTitle" type="text" placeholder="VD: Buổi 1 - Thực hành" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="sessRadius">Bán kính cho phép: <strong id="radiusVal">80</strong> m</label>
+              <input id="sessRadius" type="range" min="20" max="500" step="10" value="80" style="min-height:auto; padding:0;" />
+            </div>
+            <div>
+              <label for="sessDuration">Thời gian mở (phút)</label>
+              <input id="sessDuration" type="number" min="1" max="480" value="15" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="sessLat">Vĩ độ (Lat)</label>
+              <input id="sessLat" type="number" step="any" placeholder="Click bản đồ hoặc lấy GPS" />
+            </div>
+            <div>
+              <label for="sessLng">Kinh độ (Lng)</label>
+              <input id="sessLng" type="number" step="any" placeholder="Click bản đồ hoặc lấy GPS" />
+            </div>
+          </div>
+
+          <div style="margin-top:10px;">
+            <button id="btnAdminGps" class="btn btn-secondary btn-full">Lấy vị trí GPS hiện tại của Giảng viên</button>
+          </div>
+          <div class="muted" style="margin-top:6px;">Hoặc chạm trực tiếp lên bản đồ để đặt tâm phòng học:</div>
+          <div id="pickerMap" class="map-box"></div>
+
+          <button id="btnCreateSession" class="btn btn-success btn-full">Tạo & Mở phiên ngay</button>
+        </div>
+
+        <div class="card">
+          <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <h2 style="margin:0;">Danh sách phiên đã tạo</h2>
+            <button id="btnReloadSessions" class="btn btn-secondary btn-sm" style="flex:0 0 auto;">Tải lại</button>
+          </div>
+          <div id="adminSessionList" class="muted">Đang tải...</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: REPORT & EXCEL -->
+      <section id="tab-report" class="hidden">
+        <div class="card">
+          <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <h2 id="reportTitle" style="margin:0;">Chọn 1 phiên để xem báo cáo</h2>
+            <div style="display:flex; gap:8px; flex:0 0 auto;">
+              <button id="btnRefreshReport" class="btn btn-secondary btn-sm hidden">Làm mới</button>
+              <button id="btnExportExcel" class="btn btn-success btn-sm hidden">Xuất Excel (.xlsx)</button>
+            </div>
+          </div>
+
+          <div id="reportContent" class="hidden">
+            <div class="stat-grid">
+              <div class="stat-box"><div class="stat-num" id="stTotal">0</div><div class="stat-lbl">Sĩ số</div></div>
+              <div class="stat-box"><div class="stat-num" style="color:var(--success);" id="stPresent">0</div><div class="stat-lbl">Có mặt</div></div>
+              <div class="stat-box"><div class="stat-num" style="color:var(--danger);" id="stAbsent">0</div><div class="stat-lbl">Vắng</div></div>
+              <div class="stat-box"><div class="stat-num" style="color:var(--warn);" id="stRejected">0</div><div class="stat-lbl">Bị chặn</div></div>
+            </div>
+
+            <div id="reportMap" class="map-box"></div>
+
+            <h3>Danh sách điểm danh</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>MSSV</th>
+                    <th>Họ tên</th>
+                    <th>Trạng thái</th>
+                    <th>Cách lớp</th>
+                    <th>Sai số</th>
+                    <th>Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody id="rosterBody"></tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top:16px;">Lượt bị chặn (ngoài vùng / trùng máy)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>MSSV</th>
+                    <th>Lý do</th>
+                    <th>Cách lớp</th>
+                    <th>IP</th>
+                    <th>Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody id="rejectedBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CLASSES & STUDENTS -->
+      <section id="tab-classes" class="hidden">
+        <div class="card">
+          <h2>Tạo lớp học mới</h2>
+          <div class="grid-2">
+            <div>
+              <label for="newClassCode">Mã lớp</label>
+              <input id="newClassCode" type="text" placeholder="VD: IT202" />
+            </div>
+            <div>
+              <label for="newClassName">Tên lớp</label>
+              <input id="newClassName" type="text" placeholder="VD: Cơ sở dữ liệu" />
+            </div>
+          </div>
+          <button id="btnCreateClass" class="btn btn-full" style="margin-top:12px;">Thêm lớp</button>
+        </div>
+
+        <div class="card">
+          <h2>Quản lý sinh viên theo lớp</h2>
+          <label for="manageClassSelect">Chọn lớp</label>
+          <select id="manageClassSelect"></select>
+
+          <div class="grid-2" style="margin-top:8px;">
+            <div>
+              <label for="addMssv">MSSV</label>
+              <input id="addMssv" type="text" placeholder="210006" />
+            </div>
+            <div>
+              <label for="addFullName">Họ và tên</label>
+              <input id="addFullName" type="text" placeholder="Nguyễn Văn A" />
+            </div>
+          </div>
+          <button id="btnAddStudent" class="btn btn-secondary btn-full" style="margin-top:10px;">Thêm 1 sinh viên</button>
+
+          <label for="bulkStudents" style="margin-top:16px;">Nhập nhanh nhiều SV (mỗi dòng: <code>MSSV, Họ tên</code>)</label>
+          <textarea id="bulkStudents" placeholder="210010, Trần Văn Nam&#10;210011, Lê Thị Hoa"></textarea>
+          <button id="btnBulkAdd" class="btn btn-secondary btn-full" style="margin-top:8px;">Import từ văn bản</button>
+
+          <label for="uploadRosterFile" style="margin-top:16px;">Hoặc tải lên file Excel (.xlsx) / CSV (Cột A: MSSV, Cột B: Họ tên)</label>
+          <div class="row">
+            <input id="uploadRosterFile" type="file" accept=".xlsx,.csv" style="padding:8px;" />
+            <button id="btnUploadRoster" class="btn btn-secondary" style="flex:0 0 auto;">Tải file lên</button>
+          </div>
+
+          <h3 style="margin-top:16px;">Danh sách sinh viên (<span id="studentCount">0</span>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>MSSV</th>
+                  <th>Họ và tên</th>
+                  <th>Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Điểm Danh GPS - Sinh Viên</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1 class="app-title">Điểm Danh GPS</h1>
+    <a class="nav-link" href="/admin.html">Giảng viên</a>
+  </header>
+
+  <main class="container">
+    <div id="httpsWarning" class="alert alert-warn hidden">
+      Trình duyệt điện thoại yêu cầu <b>HTTPS</b> để lấy GPS thực tế. Hãy mở qua link <code>https://</code> (Cloudflare Tunnel / ngrok / Render) khi dùng trên điện thoại.
+    </div>
+
+    <div id="feedbackBox" class="alert hidden"></div>
+
+    <section class="card">
+      <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <h2 style="margin:0;">1. Chọn buổi học đang mở</h2>
+        <button id="btnRefreshSessions" class="btn btn-secondary btn-sm" style="flex:0 0 auto;">Làm mới</button>
+      </div>
+      <div id="sessionList" class="muted">Đang tải danh sách phiên...</div>
+    </section>
+
+    <section class="card">
+      <h2>2. Nhập MSSV & Lấy GPS</h2>
+      <label for="mssvInput">Mã số sinh viên (MSSV)</label>
+      <input id="mssvInput" type="text" placeholder="Ví dụ: 210001" autocomplete="off" />
+
+      <div style="margin-top:12px;">
+        <button id="btnGetGps" class="btn btn-secondary btn-full">Lấy vị trí GPS hiện tại</button>
+      </div>
+
+      <div id="gpsStatus" class="muted" style="margin-top:10px;">Chưa lấy tọa độ GPS.</div>
+      <div id="studentMap" class="map-box"></div>
+
+      <button id="btnCheckin" class="btn btn-success btn-full" disabled>
+        Điểm danh ngay
+      </button>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/student.js"></script>
+</body>
+</html>

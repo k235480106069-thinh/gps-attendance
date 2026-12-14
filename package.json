@@ -1,0 +1,18 @@
+{
+  "name": "gps-attendance-web",
+  "version": "1.0.0",
+  "description": "Web diem danh sinh vien bang MSSV va GPS thuc te, ho tro mobile-first va xuat Excel",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "multer": "^2.0.1"
+  }
+}
