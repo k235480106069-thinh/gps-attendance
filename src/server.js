@@ -271,38 +271,28 @@ app.post('/api/attendance/checkin', (req, res) => {
     });
   }
 
-  // 3B. Chong diem danh ho lop 2: Trung dau van tay trinh duyet (chan tab an danh / xoa cookie / doi Wi-Fi sang 4G)
-  if (cleanBrowserFp) {
-    const existingFp = db
-      .prepare("SELECT mssv FROM attendance_logs WHERE session_id = ? AND browser_fp = ? AND status = 'present'")
-      .get(sid, cleanBrowserFp);
-    if (existingFp) {
-      const reason = `Trung dau van tay trinh duyet (an danh/doi mang) voi MSSV ${existingFp.mssv}`;
-      insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
-      return res.status(403).json({
-        error: `Phát hiện thiết bị đã điểm danh cho MSSV ${existingFp.mssv} (chặn ẩn danh / đổi mạng).`,
-      });
-    }
-  }
-
-  // 3C. Chong diem danh ho lop 3: 1 may mo 2 app / 2 trinh duyet khac nhau (ke ca doi Wi-Fi sang 4G)
-  // Kiem tra trung chu ky phan cung (GPU + Man hinh + DPI + CPU + Timezone) + cung vi tri GPS (<= 20m trong 5 phut) hoac cung IP
+  // 3B. Chong diem danh ho lop 2 (khong chan oan iPhone/Android cung dong):
+  // Chi chan khi trung cau hinh phan cung (hw_sig) VA trung khit bo dem GPS cua cung 1 may
+  // (toa do lech <= 0.5m VA sai so accuracy giong het nhau trong vong 120 giay)
   if (cleanHwSig) {
     const sameHwLogs = db
       .prepare(
-        "SELECT mssv, lat, lng, accuracy_m, ip_address, checked_at FROM attendance_logs WHERE session_id = ? AND hw_sig = ? AND status = 'present'"
+        "SELECT mssv, lat, lng, accuracy_m, checked_at FROM attendance_logs WHERE session_id = ? AND hw_sig = ? AND status = 'present'"
       )
       .all(sid, cleanHwSig);
 
+    const nowMs = Date.now();
     for (const prev of sameHwLogs) {
+      const prevMs = new Date(String(prev.checked_at).replace(' ', 'T')).getTime();
+      const withinWindow = Number.isFinite(prevMs) ? Math.abs(nowMs - prevMs) <= 120 * 1000 : true;
       const pairDist = haversineDistance(prev.lat, prev.lng, numLat, numLng);
-      const sameIp = prev.ip_address === ip;
-      const sameFix = pairDist <= 20 || (Math.abs(prev.accuracy_m - roundedAcc) <= 2 && pairDist <= 35);
-      if (sameIp || sameFix) {
-        const reason = `Nghi van 1 may dung 2 app diem danh ho MSSV ${prev.mssv} (trung phan cung, lech ${Math.round(pairDist)}m)`;
+      const accDiff = Math.abs(Number(prev.accuracy_m) - roundedAcc);
+
+      if (withinWindow && pairDist <= 0.5 && accDiff <= 0.5) {
+        const reason = `1 may mo 2 app (trung khit GPS cache voi MSSV ${prev.mssv})`;
         insertLog.run(sid, cleanMssv, numLat, numLng, roundedAcc, roundedDist, cleanDevice, cleanBrowserFp, cleanHwSig, ip, 'rejected', reason);
         return res.status(403).json({
-          error: `Phát hiện dùng chung thiết bị (2 app/trình duyệt) đã điểm danh cho MSSV ${prev.mssv}. Không thể điểm danh hộ.`,
+          error: `Phát hiện dùng 1 máy mở 2 ứng dụng điểm danh hộ MSSV ${prev.mssv}.`,
         });
       }
     }
